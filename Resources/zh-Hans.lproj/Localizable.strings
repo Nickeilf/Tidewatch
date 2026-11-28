@@ -57,6 +57,11 @@
 "No history yet. Tidewatch saves every quota window as it runs, so the first bars appear within a few minutes." = "还没有历史记录。Tidewatch 会在每个额度窗口运行时记下用量，几分钟后就会出现第一根柱子。";
 "Peak use of each window · saved locally" = "每个窗口的最高用量 · 只存在本机";
 
+/* Done section */
+"last 30 min" = "最近 30 分钟";
+"Show %d finished threads" = "展开 %d 个已完成的线程";
+"Hide %d finished threads" = "收起 %d 个已完成的线程";
+
 /* Footer */
 "%d done in the last 30 min" = "最近 30 分钟完成 %d 个";
 "Refreshing…" = "刷新中…";

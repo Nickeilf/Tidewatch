@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Finished threads no longer sit in the agent lists. They fold into a collapsible **Done** section at the bottom of the Activity tab, which remembers whether you left it open. Each finished row shows its agent's box.
+
 ## [0.4.1] - 2026-11-28
 
 ### Fixed

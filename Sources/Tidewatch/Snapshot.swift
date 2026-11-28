@@ -123,6 +123,8 @@ enum SampleData {
                             activity: "Check the mobile layout · Use browser", status: .running, since: ago(31), cwd: nil),
                 AgentThread(id: "s5", agent: .codex, title: "Review PR: cache layer", activity: "Left 6 suggestions",
                             status: .done, since: ago(2), cwd: nil),
+                AgentThread(id: "s6", agent: .claude, title: "Update README badges", activity: "Badges now link to the release page",
+                            status: .done, since: ago(9), cwd: nil),
             ]
         }
         return [
@@ -136,6 +138,8 @@ enum SampleData {
                         activity: "检查移动端布局 · 操作浏览器", status: .running, since: ago(31), cwd: nil),
             AgentThread(id: "s5", agent: .codex, title: "审查 PR：缓存层改造", activity: "已输出 6 条建议",
                         status: .done, since: ago(2), cwd: nil),
+            AgentThread(id: "s6", agent: .claude, title: "更新 README 徽章", activity: "徽章已链接到发布页",
+                        status: .done, since: ago(9), cwd: nil),
         ]
     }
 

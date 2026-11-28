@@ -230,41 +230,85 @@ struct QuotaStrip: View {
     }
 }
 
+/// Running and waiting threads grouped by agent; finished ones fold into a "Done" section at the bottom.
 struct ActivityList: View {
     @EnvironmentObject var store: Store
     @Environment(\.isSnapshot) private var isSnapshot
+    /// Remembered between openings: expand once and it stays expanded.
+    @AppStorage("showDone") private var showDone = false
 
     var body: some View {
-        let agents = AgentKind.allCases.filter { !store.threads(for: $0).isEmpty }
-        Group {
-            if agents.isEmpty {
+        if isSnapshot {
+            content // ImageRenderer does not draw ScrollView contents
+        } else {
+            ScrollView { content }
+                .scrollIndicators(.never)
+                .frame(maxHeight: 400)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var content: some View {
+        let active = AgentKind.allCases.map { agent in (agent, store.threads(for: agent).filter { $0.status != .done }) }
+            .filter { !$0.1.isEmpty }
+        let done = store.threads.filter { $0.status == .done }.sorted { $0.since > $1.since }
+        return VStack(spacing: 0) {
+            if active.isEmpty {
                 Text(L.t("No agents are working right now. New tasks will show up here."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 20)
-            } else if isSnapshot {
-                sections(agents) // ImageRenderer does not draw ScrollView contents
+                    .padding(.vertical, 16)
             } else {
-                ScrollView { sections(agents) }
-                .scrollIndicators(.never)
-                .frame(maxHeight: 400)
-                .fixedSize(horizontal: false, vertical: true)
+                ForEach(active, id: \.0) { agent, threads in
+                    AgentSection(agent: agent, threads: threads)
+                }
             }
-        }
-    }
-}
-
-extension ActivityList {
-    func sections(_ agents: [AgentKind]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(agents) { agent in
-                AgentSection(agent: agent, threads: store.threads(for: agent))
+            if !done.isEmpty {
+                DoneSection(threads: done, expanded: $showDone)
             }
         }
         .padding(.top, 4)
         .padding(.bottom, 8)
+    }
+}
+
+/// A collapsed "Done (n)" row that expands into finished threads from every agent, newest first.
+struct DoneSection: View {
+    let threads: [AgentThread]
+    @Binding var expanded: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 16, height: 16)
+                    Text(L.t("Done")).font(.system(size: 12, weight: .semibold))
+                    Text("\(threads.count)").font(.system(size: 11))
+                    Spacer()
+                    if !expanded {
+                        Text(L.t("last 30 min")).font(.system(size: 11))
+                    }
+                }
+                .foregroundStyle(Theme.textMuted)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+                .frame(height: 32, alignment: .bottom)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.f(expanded ? "Hide %d finished threads" : "Show %d finished threads", threads.count))
+
+            if expanded {
+                ForEach(threads) { ThreadRow(thread: $0, showsAgent: true) }
+            }
+        }
     }
 }
 
@@ -290,13 +334,20 @@ struct AgentSection: View {
 
 struct ThreadRow: View {
     let thread: AgentThread
+    /// In the mixed Done section, the agent's box replaces the status dot.
+    var showsAgent = false
     @State private var hover = false
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(thread.status.color).frame(width: 7, height: 7).frame(width: 16, height: 16)
+            if showsAgent {
+                Monogram(agent: thread.agent).opacity(0.7)
+            } else {
+                Circle().fill(thread.status.color).frame(width: 7, height: 7).frame(width: 16, height: 16)
+            }
             Text(thread.title)
                 .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(showsAgent ? Theme.textLabel : Theme.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: 180, alignment: .leading)
@@ -485,7 +536,6 @@ struct Footer: View {
                     Text(updated(store.threadsUpdatedAt))
                 }
                 Spacer()
-                if store.doneCount > 0 { Text(L.f("%d done in the last 30 min", store.doneCount)) }
             } else if tab == .stats {
                 Text(L.t("Peak use of each window · saved locally"))
                 Spacer()

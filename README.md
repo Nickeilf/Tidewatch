@@ -156,7 +156,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 **Activity tab.** The quota strip sits on top, with live threads grouped by agent below.
 - Click a row to open that agent's app. Hover a row to see the full text.
-- Finished threads stay for 30 minutes.
+- Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 
 **Quota tab.** Remaining share and reset time for each window.
 - The white marker shows where you'd be at an even pace.
