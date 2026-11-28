@@ -332,6 +332,10 @@ enum CodexThreads {
 
         var started: Date?, finished: Date?, waitingSince: Date?, request: InputRequest?
         var plan = Activity.Plan()
+        // Codex doesn't log approval prompts. A call that asks for escalated permissions and has no output
+        // yet, under a policy where the user reviews approvals, is waiting on the user.
+        var pendingCalls: [(id: String, payload: [String: Any])] = []
+        var approvalPolicy = "", reviewer = "user"
         var narrative: String?, action: String?, lastMessage = "", firstUser = ""
         for line in FileTail.lines(path, bytes: 512 * 1024) {
             guard let o = FileTail.json(line), let p = o["payload"] as? [String: Any] else { continue }
@@ -339,7 +343,13 @@ enum CodexThreads {
             let kind = p["type"] as? String ?? ""
             switch (o["type"] as? String ?? "", kind) {
             case ("event_msg", "task_started"):
-                started = ts; finished = nil; waitingSince = nil; narrative = nil; action = nil
+                started = ts; finished = nil; waitingSince = nil; narrative = nil; action = nil; pendingCalls.removeAll()
+            case ("turn_context", _), ("event_msg", "thread_settings_applied"):
+                let settings = (p["thread_settings"] as? [String: Any]) ?? p
+                if let a = settings["approval_policy"] as? String { approvalPolicy = a }
+                if let r = settings["approvals_reviewer"] as? String { reviewer = r }
+            case ("response_item", "function_call_output"), ("response_item", "custom_tool_call_output"):
+                if let callId = p["call_id"] as? String { pendingCalls.removeAll { $0.id == callId } }
             case ("event_msg", "task_complete"), ("event_msg", "turn_aborted"):
                 finished = ts; waitingSince = nil
                 if let m = p["last_agent_message"] as? String, !m.isEmpty { lastMessage = Fmt.oneLine(m) }
@@ -352,6 +362,7 @@ enum CodexThreads {
                     if let s = Phrase.firstSentence(text) { narrative = s }
                 }
             case ("response_item", "function_call"), ("response_item", "custom_tool_call"), ("response_item", "local_shell_call"):
+                if let callId = p["call_id"] as? String { pendingCalls.append((callId, p)) }
                 if (p["name"] as? String) == "update_plan" {
                     if let args = (p["arguments"] as? String).flatMap(FileTail.json), let steps = args["plan"] as? [[String: Any]] {
                         plan.replace(steps.map { ($0["step"] as? String ?? "", $0["status"] as? String ?? "") })
@@ -365,6 +376,12 @@ enum CodexThreads {
                 if p["role"] as? String == "user", firstUser.isEmpty, !text.hasPrefix("<") { firstUser = Fmt.oneLine(text, max: 40) }
             default: break
             }
+        }
+
+        if finished == nil, waitingSince == nil, approvalPolicy != "never", reviewer == "user",
+           let call = pendingCalls.last, let escalated = escalationRequest(call.payload, cwd: cwd) {
+            waitingSince = modified
+            request = escalated
         }
 
         let status: ThreadStatus, since: Date, activity: String
@@ -382,6 +399,29 @@ enum CodexThreads {
         let title = names[id] ?? (firstUser.isEmpty ? (cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Codex") : firstUser)
         return AgentThread(id: "cx-" + id, agent: .codex, title: title, activity: activity,
                            status: status, since: since, cwd: cwd, request: status == .waiting ? request : nil)
+    }
+
+    /// A tool call that asks to run outside the sandbox, phrased as the approval Codex is showing.
+    static func escalationRequest(_ p: [String: Any], cwd: String?) -> InputRequest? {
+        let input = p["input"] as? String ?? ""
+        var args: [String: Any] = [:]
+        if let s = p["arguments"] as? String, let o = FileTail.json(s) { args = o }
+        let escalated = input.contains("require_escalated")
+            || args["sandbox_permissions"] as? String == "require_escalated"
+            || args["with_escalated_permissions"] as? Bool == true
+        guard escalated else { return nil }
+
+        let cmd = (args["cmd"] as? String) ?? (args["command"] as? String)
+            ?? (args["command"] as? [String]).map { $0.count >= 3 && $0[1] == "-lc" ? $0[2] : $0.joined(separator: " ") }
+            ?? jsString("cmd", in: input)
+        let reason = (args["justification"] as? String) ?? jsString("justification", in: input)
+        return InputRequest(kind: .approval, summary: L.f("Run: %@", Fmt.oneLine(cmd ?? "", max: 160)), detail: reason)
+    }
+
+    /// Reads `key:"value"` out of the JavaScript Codex sends to its exec tool.
+    static func jsString(_ key: String, in js: String) -> String? {
+        guard let raw = firstMatch(key + #"\s*:\s*"((?:[^"\\]|\\.)*)""#, in: js) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: Data(("\"" + raw + "\"").utf8), options: .fragmentsAllowed) as? String) ?? raw
     }
 
     /// Codex approval events carry the command (exec) or the files to change (patch), plus an optional reason.
@@ -442,11 +482,23 @@ enum CodexThreads {
 
 enum AntigravityThreads {
     static let roots = [Paths.home + "/.gemini/antigravity", Paths.home + "/.gemini/antigravity-cli"]
-    private static let cache = ParseCache<Activity>()
+    private static let cache = ParseCache<(Activity, InputRequest?)>()
+    /// Step status that Antigravity gives a step paused on the user (a question, or an approval).
+    static let waitingStepStatus = "9"
+
+    /// A conversation's own files live under whichever app created it; the IDE's summary DB also lists CLI ones.
+    static func locate(_ id: String, _ relative: (String) -> String) -> (root: String, path: String)? {
+        for root in roots {
+            let p = root + "/" + relative(id)
+            if FileManager.default.fileExists(atPath: p) { return (root, p) }
+        }
+        return nil
+    }
 
     static func read() -> [AgentThread] {
-        var seen = Set<String>()
-        var result: [AgentThread] = []
+        // Merge both summary DBs by conversation id, keeping a non-empty title from either.
+        var byId: [String: [String: String]] = [:]
+        var order: [String] = []
         for root in roots {
             let db = root + "/conversation_summaries.db"
             guard FileManager.default.fileExists(atPath: db) else { continue }
@@ -456,54 +508,106 @@ enum AntigravityThreads {
                 FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 30
                 """)
             for r in rows {
-                guard let id = r["conversation_id"], !seen.contains(id), r["killed"] != "1" else { continue }
-                seen.insert(id)
+                guard let id = r["conversation_id"] else { continue }
+                if var existing = byId[id] {
+                    for (k, v) in r where (existing[k] ?? "").isEmpty && !v.isEmpty { existing[k] = v }
+                    byId[id] = existing
+                } else {
+                    byId[id] = r; order.append(id)
+                }
+            }
+        }
+        var result: [AgentThread] = []
+        for id in order {
+            guard let r = byId[id], r["killed"] != "1" else { continue }
+            do {
                 let raw = r["status"] ?? ""
                 let modified = Fmt.parseISO(r["last_modified_time"]) ?? .distantPast
-                let status: ThreadStatus, since: Date
+                // The run status goes back to IDLE while a step waits on the user; the step itself says WAITING.
+                let waitingOnUser = Date().timeIntervalSince(modified) < 86400 && isWaiting(conversation: id)
+                var status: ThreadStatus, since: Date
                 if raw.hasSuffix("RUNNING") || raw.hasSuffix("BUSY") || raw.hasSuffix("CANCELING") {
                     status = .running
                     since = Fmt.parseISO(r["last_user_input_time"]) ?? modified
                 } else {
-                    guard Date().timeIntervalSince(modified) < recentWindow else { continue }
+                    guard waitingOnUser || Date().timeIntervalSince(modified) < recentWindow else { continue }
                     status = .done; since = modified
                 }
                 let workspace = workspacePath(r["workspace_uris"])
                 let title = [r["title"], r["preview"]].compactMap { $0 }.first { !$0.isEmpty }.map { Fmt.oneLine($0, max: 60) }
                     ?? workspace.map { URL(fileURLWithPath: $0).lastPathComponent } ?? L.t("Antigravity conversation")
 
-                let transcript = "\(root)/brain/\(id)/.system_generated/logs/transcript.jsonl"
-                let act = FileManager.default.fileExists(atPath: transcript)
-                    ? cache.value(for: transcript) { parse(transcript) } : Activity()
+                let transcript = locate(id) { "brain/\($0)/.system_generated/logs/transcript.jsonl" }?.path
+                let (act, lastCall) = transcript.map { t in cache.value(for: t) { parse(t) } } ?? (Activity(), nil)
                 var activity = act.line
+
+                var request: InputRequest?
+                // The run status goes back to IDLE while a step waits on the user; the step itself says WAITING.
+                if waitingOnUser {
+                    status = .waiting
+                    request = lastCall ?? InputRequest(kind: .approval, summary: L.t("Approve the next step"))
+                    activity = request?.summary ?? activity
+                }
                 if activity.isEmpty {
                     activity = L.f("Step %@", r["step_count"] ?? "0")
                     if let workspace { activity += " · " + Fmt.path(workspace, cwd: nil) }
                 }
                 result.append(AgentThread(id: "ag-" + id, agent: .antigravity, title: title, activity: activity,
-                                          status: status, since: since, cwd: workspace))
+                                          status: status, since: since, cwd: workspace, request: request))
             }
         }
         return result
     }
 
-    /// Latest thinking summary and tool call of the current turn.
-    private static func parse(_ path: String) -> Activity {
+    /// True when one of the conversation's latest steps is paused on the user.
+    static func isWaiting(conversation id: String) -> Bool {
+        guard let db = locate(id, { "conversations/\($0).db" })?.path else { return false }
+        let rows = SQLiteReader.query(db, "SELECT status FROM steps ORDER BY idx DESC LIMIT 3")
+        return rows.contains { $0["status"] == waitingStepStatus }
+    }
+
+    /// Latest thinking summary and tool call of the current turn, plus that tool call phrased as a request.
+    static func parse(_ path: String) -> (Activity, InputRequest?) {
         var act = Activity()
+        var lastCall: InputRequest?
         for line in FileTail.lines(path, bytes: 512 * 1024) {
             guard let o = FileTail.json(line) else { continue }
             switch o["type"] as? String {
             case "USER_INPUT":
-                act = Activity()
+                act = Activity(); lastCall = nil
             case "PLANNER_RESPONSE":
                 if let t = o["thinking"] as? String, let s = Phrase.firstSentence(t) { act.narrative = s }
                 if let calls = o["tool_calls"] as? [[String: Any]], let last = calls.last {
-                    act.action = describe(last["name"] as? String ?? "", last["args"] as? [String: Any] ?? [:])
+                    let name = last["name"] as? String ?? "", args = last["args"] as? [String: Any] ?? [:]
+                    act.action = describe(name, args)
+                    lastCall = request(name, args)
                 }
             default: break
             }
         }
-        return act
+        return (act, lastCall)
+    }
+
+    /// A tool call phrased as what the user is asked to answer or approve.
+    static func request(_ name: String, _ args: [String: Any]) -> InputRequest {
+        func arg(_ k: String) -> String { (args[k] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) }
+        switch name {
+        case "ask_question":
+            // `questions` is a JSON string: [{"question": …, "options": [ … ]}]
+            let list = (args["questions"] as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [[String: Any]]
+            let q = list?.first
+            let options = (q?["options"] as? [String]) ?? []
+            return InputRequest(kind: .question, summary: (q?["question"] as? String) ?? L.t("Has a question"),
+                                detail: options.isEmpty ? nil : options.joined(separator: " / "))
+        case "run_command":
+            let cmd = arg("CommandLine").isEmpty ? arg("command") : arg("CommandLine")
+            return InputRequest(kind: .approval, summary: L.f("Run: %@", Fmt.oneLine(cmd, max: 160)))
+        case "write_to_file", "replace_file_content", "multi_replace_file_content", "edit_file":
+            let f = ["TargetFile", "Path", "AbsolutePath"].map(arg).first { !$0.isEmpty } ?? ""
+            return InputRequest(kind: .approval, summary: L.f("Edit: %@", Fmt.path(f, cwd: nil)))
+        default:
+            return InputRequest(kind: .approval, summary: describe(name, args))
+        }
     }
 
     private static func describe(_ name: String, _ args: [String: Any]) -> String {

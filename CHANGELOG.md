@@ -5,7 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **"Needs you" for Antigravity.** Detected from the step status in each conversation's database, with the question and its options (or the command) in the notification.
 - **Stats tab.** It shows the peak use of every 5-hour window over the last 7 days, with average use, the number of maxed-out windows, and this week's and last week's totals. History is stored in `~/.tidewatch/history.json`, and Codex's past week is rebuilt from its own logs.
+
+### Fixed
+- **Codex approvals were never detected.** Codex doesn't log an approval event, so Tidewatch now treats a call that asks for escalated permissions and has no output yet as waiting for you. Verified with a real Codex session.
+- **Antigravity conversations from the `agy` CLI** showed up without a title or activity, because the IDE's database also lists them.
+- Reading a database copy failed for WAL-mode SQLite files.
 
 ## [0.3.0] - 2026-11-28
 

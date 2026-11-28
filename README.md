@@ -56,8 +56,8 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 | Agent | Live threads | 5h / weekly quota | "Needs you" |
 |---|:---:|:---:|:---:|
 | **Claude Code** (CLI and desktop) | ✅ | ✅ | ✅ |
-| **Codex** (CLI and desktop) | ✅ | ✅ | ⚠️ partial |
-| **Antigravity** (IDE and `agy`) | ✅ | ✅ per model group | — |
+| **Codex** (CLI and desktop) | ✅ | ✅ | ✅ |
+| **Antigravity** (IDE and `agy`) | ✅ | ✅ per model group | ✅ |
 
 You don't need all three. Agents that aren't installed are simply skipped.
 
@@ -118,9 +118,9 @@ make dump      # prints detected threads and quotas, no UI
 
 | | Threads and activity | Quota |
 |---|---|---|
-| **Claude Code** | Status from `~/.claude/sessions/<pid>.json`. Activity comes from the session transcript in `~/.claude/projects/`: the step in progress plus the latest tool call. | `claude -p /usage`. Local, uses no tokens, leaves no session behind. |
-| **Codex** | Rollout logs in `~/.codex/sessions/`, from `task_started` to `task_complete`. Activity comes from the plan step plus each tool call's title. | `codex app-server` → `account/rateLimits/read` |
-| **Antigravity** | `conversation_summaries.db` in `~/.gemini/antigravity*/`. Activity comes from the thinking summaries in `brain/<id>/…/transcript.jsonl`. | `agy -p /usage`. Local, uses no tokens. |
+| **Claude Code** | Status from `~/.claude/sessions/<pid>.json`. Activity comes from the session transcript in `~/.claude/projects/`: the step in progress plus the latest tool call. **Needs you:** the session status says `waiting`; the request is the tool call that has no result yet. | `claude -p /usage`. Local, uses no tokens, leaves no session behind. |
+| **Codex** | Rollout logs in `~/.codex/sessions/`, from `task_started` to `task_complete`. Activity comes from the plan step plus each tool call's title. **Needs you:** a call asking for `require_escalated` permissions that has no output yet, when you review approvals. | `codex app-server` → `account/rateLimits/read` |
+| **Antigravity** | `conversation_summaries.db` in `~/.gemini/antigravity*/`. Activity comes from the thinking summaries in `brain/<id>/…/transcript.jsonl`. **Needs you:** a step in `conversations/<id>.db` with the waiting status. | `agy -p /usage`. Local, uses no tokens. |
 
 These are undocumented local formats, so any agent update can change them. Parsers fail soft: a changed format leaves a field empty rather than crashing the app.
 
@@ -217,7 +217,7 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 
 - [x] English and Simplified Chinese UI
 - [x] Usage history and stats
-- [ ] "Needs you" for Antigravity; verified approval events for Codex desktop
+- [x] "Needs you" for all three agents
 - [ ] Click a thread to open that exact conversation
 - [ ] Notarized build and Homebrew cask
 - [ ] More agents: Gemini CLI, Cursor, Aider…

@@ -103,6 +103,28 @@ final class InputRequestTests: XCTestCase {
     }
 }
 
+final class WaitingDetectionTests: XCTestCase {
+    func testCodexEscalatedExecCallIsAnApproval() {
+        let js = #"text(await tools.exec_command({cmd:"echo hi > out.txt",workdir:"/tmp",sandbox_permissions:"require_escalated",justification:"Allow writing out.txt?"}))"#
+        let r = CodexThreads.escalationRequest(["type": "custom_tool_call", "name": "exec", "input": js], cwd: nil)
+        XCTAssertEqual(r?.summary, "Run: echo hi > out.txt")
+        XCTAssertEqual(r?.detail, "Allow writing out.txt?")
+    }
+
+    func testCodexSandboxedCallIsNotAnApproval() {
+        let js = #"text(await tools.exec_command({cmd:"ls"}))"#
+        XCTAssertNil(CodexThreads.escalationRequest(["type": "custom_tool_call", "name": "exec", "input": js], cwd: nil))
+    }
+
+    func testAntigravityQuestionRequest() {
+        let args: [String: Any] = ["questions": #"[{"is_multi_select":false,"options":["Tea","Coffee"],"question":"Tea or coffee?"}]"#]
+        let r = AntigravityThreads.request("ask_question", args)
+        XCTAssertEqual(r.kind, .question)
+        XCTAssertEqual(r.summary, "Tea or coffee?")
+        XCTAssertEqual(r.detail, "Tea / Coffee")
+    }
+}
+
 final class HistoryTests: XCTestCase {
     private func quota(used: Double, reset: Date) -> AgentQuota {
         AgentQuota(agent: .codex, groups: [QuotaGroup(id: "codex", subtitle: "",

@@ -159,12 +159,13 @@ enum SQLiteReader {
         for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: path + suffix) {
             try? FileManager.default.copyItem(atPath: path + suffix, toPath: base + suffix)
         }
-        return run(base, sql) ?? []
+        // The copy is ours, so open it read-write: a WAL database can't be opened read-only without its -shm file.
+        return run(base, sql, flags: SQLITE_OPEN_READWRITE) ?? []
     }
 
-    private static func run(_ path: String, _ sql: String) -> [[String: String]]? {
+    private static func run(_ path: String, _ sql: String, flags: Int32 = SQLITE_OPEN_READONLY) -> [[String: String]]? {
         var db: OpaquePointer?
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK else {
             sqlite3_close(db); return nil
         }
         defer { sqlite3_close(db) }

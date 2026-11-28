@@ -56,8 +56,8 @@ Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服�
 | Agent | 实时线程 | 5 小时 / 每周额度 | 等你确认 |
 |---|:---:|:---:|:---:|
 | **Claude Code**（命令行和桌面版） | ✅ | ✅ | ✅ |
-| **Codex**（命令行和桌面版） | ✅ | ✅ | ⚠️ 部分 |
-| **Antigravity**（IDE 和 `agy`） | ✅ | ✅ 按模型组 | — |
+| **Codex**（命令行和桌面版） | ✅ | ✅ | ✅ |
+| **Antigravity**（IDE 和 `agy`） | ✅ | ✅ 按模型组 | ✅ |
 
 不需要三家都装，没装的会自动跳过。
 
@@ -118,9 +118,9 @@ make dump      # 不开界面，直接打印读到的线程和额度
 
 | | 线程和活动 | 额度 |
 |---|---|---|
-| **Claude Code** | 状态来自 `~/.claude/sessions/<pid>.json`。活动取 `~/.claude/projects/` 里的对话记录：进行中的那一步，加上最新一次工具调用。 | `claude -p /usage`，本地运行，不消耗 token，不留会话记录。 |
-| **Codex** | `~/.codex/sessions/` 里的日志，从 `task_started` 到 `task_complete` 算运行中。活动取计划里的步骤，加上每次工具调用的标题。 | `codex app-server` → `account/rateLimits/read` |
-| **Antigravity** | `~/.gemini/antigravity*/` 里的 `conversation_summaries.db`。活动取 `brain/<id>/…/transcript.jsonl` 里的思考摘要。 | `agy -p /usage`，本地运行，不消耗 token。 |
+| **Claude Code** | 状态来自 `~/.claude/sessions/<pid>.json`。活动取 `~/.claude/projects/` 里的对话记录：进行中的那一步，加上最新一次工具调用。**等你**：会话状态是 `waiting`，具体请求就是那个还没有结果的工具调用。 | `claude -p /usage`，本地运行，不消耗 token，不留会话记录。 |
+| **Codex** | `~/.codex/sessions/` 里的日志，从 `task_started` 到 `task_complete` 算运行中。活动取计划里的步骤，加上每次工具调用的标题。**等你**：有一个申请 `require_escalated` 权限、还没有输出的调用，且由你来审批。 | `codex app-server` → `account/rateLimits/read` |
+| **Antigravity** | `~/.gemini/antigravity*/` 里的 `conversation_summaries.db`。活动取 `brain/<id>/…/transcript.jsonl` 里的思考摘要。**等你**：`conversations/<id>.db` 里有一个步骤处于等待状态。 | `agy -p /usage`，本地运行，不消耗 token。 |
 
 这些都是未公开的本地格式，任何一次 Agent 更新都可能改变。解析器写得很保守：格式变了只会让某个字段为空，不会导致崩溃。
 
@@ -217,7 +217,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 
 - [x] 中英文界面
 - [x] 用量历史和统计
-- [ ] Antigravity 的「等你确认」；验证 Codex 桌面版的批准事件
+- [x] 三家都支持「等你确认」
 - [ ] 点击线程直接打开那个对话
 - [ ] 经过公证的安装包和 Homebrew cask
 - [ ] 支持更多 Agent：Gemini CLI、Cursor、Aider……
