@@ -273,6 +273,12 @@ final class TokenTests: IsolatedTestCase {
         XCTAssertEqual(scanner.update(path, cutoff: old, parse: TokenLines.claude).days.values.reduce(0) { $0 + $1.total }, 4)
     }
 
+    func testCacheHitRateIsCacheReadsOverPrompt() {
+        let t = TokenTally(input: 50, cacheWrite: 50, cacheRead: 900, output: 30)
+        XCTAssertEqual(t.cacheHitRate ?? 0, 0.9, accuracy: 0.0001, "output tokens don't count towards the prompt")
+        XCTAssertNil(TokenTally(output: 10).cacheHitRate)
+    }
+
     func testWeekSumsAndCompactFormat() {
         let cal = Calendar.current
         let now = Date()

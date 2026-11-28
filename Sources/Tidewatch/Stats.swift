@@ -3,7 +3,7 @@ import SwiftUI
 enum StatsMode: String, CaseIterable {
     case windows, tokens
     static let key = "statsMode"
-    var label: String { self == .windows ? L.t("Windows") : L.t("Tokens") }
+    var label: String { self == .windows ? L.t("Quota use") : L.t("Tokens") }
 }
 
 /// Stats tab: quota windows used (Windows) or tokens used per day (Tokens).
@@ -150,13 +150,19 @@ struct WindowStatsView: View {
 struct WindowBars: View {
     let cycles: [WindowRecord]
     let color: Color
-    private let maxBars = 36
+    static let maxBars = 36
+    private var maxBars: Int { Self.maxBars }
+
+    /// Bar width for a chart this wide. The token bars use it too, so both Stats views look alike.
+    static func barWidth(_ chartWidth: CGFloat, spacing: CGFloat = 2) -> CGFloat {
+        min(10, max(3, (chartWidth - spacing * CGFloat(maxBars - 1)) / CGFloat(maxBars)))
+    }
 
     var body: some View {
         GeometryReader { geo in
             let shown = Array(cycles.suffix(maxBars))
             let spacing: CGFloat = 2
-            let width = min(10, max(3, (geo.size.width - spacing * CGFloat(maxBars - 1)) / CGFloat(maxBars)))
+            let width = Self.barWidth(geo.size.width)
             ZStack(alignment: .bottomTrailing) {
                 // Faint baseline and 100% line give the bars a scale.
                 VStack(spacing: 0) {
@@ -212,6 +218,7 @@ struct TokenStatsView: View {
         .padding(.bottom, 16)
     }
 
+    /// Same shape as the quota rows (28 pt bars plus a caption line), so switching views never resizes the popover.
     private func row(_ agent: AgentKind) -> some View {
         let series = store.tokens.series(agent, count: 14)
         let week = store.tokens.week(agent)
@@ -222,8 +229,15 @@ struct TokenStatsView: View {
                 Text(agent.name).font(.system(size: 12, weight: .bold))
             }
 
-            DayBars(series: series, color: agent.color)
-                .frame(height: 36)
+            VStack(alignment: .leading, spacing: 6) {
+                DayBars(series: series, color: agent.color)
+                    .frame(height: 28)
+                Text(Self.caption(week))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -244,6 +258,14 @@ struct TokenStatsView: View {
         .padding(12)
     }
 
+    /// "Cache hit 92% · avg 39M/day" over the last 7 days.
+    static func caption(_ week: TokenTally) -> String {
+        guard week.total > 0 else { return L.t("No tokens in the last 7 days") }
+        let base = L.f("Avg %@/day", Fmt.tokens(week.total / 7))
+        guard let hit = week.cacheHitRate else { return base }
+        return L.f("Cache hit %d%%", Int((hit * 100).rounded())) + " · " + base
+    }
+
     /// "Prev 7d 72.8M · +12%"
     static func comparison(_ now: Int, _ before: Int) -> String {
         let base = L.f("Prev 7d %@", Fmt.tokens(before))
@@ -253,33 +275,47 @@ struct TokenStatsView: View {
     }
 }
 
-/// One bar per day, oldest on the left. The earlier week is dimmed so the last 7 days stand out.
+/// One bar per day, newest on the right, sized like the quota bars. The solid part is fresh tokens
+/// (input, cache writes, output); the faded part on top is cache reads, so the share of faded shows the cache hit rate.
 struct DayBars: View {
     let series: [(day: Date, tally: TokenTally)]
     let color: Color
 
     var body: some View {
         GeometryReader { geo in
-            let spacing: CGFloat = 3
-            let count = CGFloat(max(1, series.count))
-            let width = max(3, (geo.size.width - spacing * (count - 1)) / count)
+            let spacing: CGFloat = 2
+            let width = WindowBars.barWidth(geo.size.width, spacing: spacing)
             let top = max(1, series.map(\.tally.total).max() ?? 1)
-            ZStack(alignment: .bottomLeading) {
+            let scale = geo.size.height / CGFloat(top)
+            ZStack(alignment: .bottomTrailing) {
                 VStack(spacing: 0) {
+                    Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
                     Spacer(minLength: 0)
                     Rectangle().fill(Theme.track).frame(height: 1)
                 }
                 HStack(alignment: .bottom, spacing: spacing) {
-                    ForEach(Array(series.enumerated()), id: \.offset) { i, d in
-                        let lastWeek = i >= series.count - 7
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(d.tally.total == 0 ? Theme.track : color.opacity(lastWeek ? 1 : 0.45))
-                            .frame(width: width,
-                                   height: d.tally.total == 0 ? 2 : max(2, geo.size.height * CGFloat(d.tally.total) / CGFloat(top)))
+                    ForEach(Array(series.enumerated()), id: \.offset) { _, d in
+                        bar(d.tally, width: width, scale: scale)
                             .help(Self.tooltip(d.day, d.tally))
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func bar(_ t: TokenTally, width: CGFloat, scale: CGFloat) -> some View {
+        if t.total == 0 {
+            RoundedRectangle(cornerRadius: 1.5).fill(Theme.track).frame(width: width, height: 2)
+        } else {
+            let fresh = CGFloat(t.total - t.cacheRead) * scale
+            let cached = CGFloat(t.cacheRead) * scale
+            VStack(spacing: 0) {
+                color.opacity(0.35).frame(height: cached)
+                color.frame(height: fresh)
+            }
+            .frame(width: width, height: max(2, fresh + cached))
+            .clipShape(RoundedRectangle(cornerRadius: 1.5))
         }
     }
 
@@ -288,6 +324,7 @@ struct DayBars: View {
     }()
 
     static func tooltip(_ day: Date, _ t: TokenTally) -> String {
-        L.f("%1$@: %2$@ tokens (%3$@ cached)", formatter.string(from: day), Fmt.tokens(t.total), Fmt.tokens(t.cached))
+        let hit = t.cacheHitRate.map { L.f(" · cache hit %d%%", Int(($0 * 100).rounded())) } ?? ""
+        return L.f("%1$@: %2$@ tokens (%3$@ cache reads)", formatter.string(from: day), Fmt.tokens(t.total), Fmt.tokens(t.cacheRead)) + hit
     }
 }

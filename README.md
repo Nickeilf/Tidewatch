@@ -165,9 +165,9 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 - The marker line shows where you'd be at an even pace.
 - A bar left of the marker means you're burning fast. The note then turns amber (*fast*) or red (*runs out* before the reset).
 
-**Stats tab.** Switch between **Windows** and **Tokens** at the top left.
+**Stats tab.** Switch between **Quota use** and **Tokens** at the top left. Both views have the same size, so switching doesn't move the popover.
 
-*Windows* shows one bar per 5-hour window over the last 7 days, with the bar height showing that window's peak use.
+*Quota use* shows one bar per 5-hour window over the last 7 days, with the bar height showing that window's peak use.
 - Below the bars: how many windows, their average use, and how many you maxed out.
 - On the right: this week's usage so far and last week's total.
 - Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.
@@ -175,9 +175,10 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
 *Tokens* shows how many tokens each agent used per day over the last 14 days, counted from its own logs on this Mac.
-- The last 7 days are drawn solid and the 7 before them faded.
-- On the right: the total for the last 7 days and the change from the 7 before. Hover for the split into cached, input and output tokens.
-- Most tokens are cache reads: every call re-reads the conversation so far. Use on other machines or on the web isn't counted.
+- Each bar has two parts: the solid bottom is fresh tokens (input, cache writes, output) and the faded top is cache reads. The more faded, the better the cache is working.
+- Below the bars: the cache hit rate (cache reads ÷ all prompt tokens) and the daily average over the last 7 days.
+- On the right: the total for the last 7 days and the change from the 7 before. Hover a bar for that day's numbers.
+- Use on other machines or on the web isn't counted.
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/tokens-light.png"><img src="docs/images/tokens.png" alt="Stats tab, Tokens view: daily token bars for the last 14 days and the 7-day total per agent" width="560"></picture></p>
 

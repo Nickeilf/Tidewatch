@@ -137,12 +137,15 @@ enum SampleData {
             .antigravity: [0, 2, 0, 1, 0, 0, 3, 5, 0, 4, 1, 0, 6, 2],
         ]
         var usage = TokenUsage()
+        let cacheShare: [AgentKind: Double] = [.claude: 0.9, .codex: 0.78, .antigravity: 0.64]
         for (agent, values) in millions {
             var days: [Date: TokenTally] = [:]
             for (i, m) in values.enumerated() where m > 0 {
                 let day = cal.date(byAdding: .day, value: i - (values.count - 1), to: today)!
-                let total = Int(m * 1_000_000)
-                days[day] = TokenTally(input: total / 20, cacheWrite: total / 20, cacheRead: total * 17 / 20, output: total / 20)
+                let total = Double(m * 1_000_000)
+                let read = total * (cacheShare[agent]! + Double(i % 3) * 0.02)
+                let rest = total - read
+                days[day] = TokenTally(input: Int(rest * 0.5), cacheWrite: Int(rest * 0.3), cacheRead: Int(read), output: Int(rest * 0.2))
             }
             usage.days[agent] = days
         }

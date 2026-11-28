@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- The Stats switch says "Quota use" instead of "Windows".
+- Token bars are as thin as the quota bars and split in two: fresh tokens solid, cache reads faded. The caption shows the cache hit rate and the daily average.
+
+### Fixed
+- Switching between the two Stats views no longer makes the popover jump: both views now have the same height.
+
 ## [0.11.0] - 2026-11-28
 
 ### Added

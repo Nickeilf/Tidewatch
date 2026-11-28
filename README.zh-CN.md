@@ -165,9 +165,9 @@ make dump      # 不开界面，直接打印读到的线程和额度
 - 竖线表示匀速使用时此刻应该剩多少。
 - 进度条停在竖线左边，说明用得偏快，提示会变成琥珀色「偏快」或红色「会先用完」。
 
-**统计页**：左上角可以在**额度窗口**和 **Token** 之间切换。
+**统计页**：左上角可以在**额度用量**和 **Token** 之间切换。两个视图大小一样，切换时弹窗不会跳动。
 
-*额度窗口*：最近 7 天每个 5 小时窗口一根柱子，柱子高度是这个窗口的最高用量。
+*额度用量*：最近 7 天每个 5 小时窗口一根柱子，柱子高度是这个窗口的最高用量。
 - 柱子下面：一共几个窗口、平均用了多少、有几个用满了。
 - 右边：本周到目前为止用了多少，以及上周一共用了多少。
 - Codex 的历史会从它自己的日志里重建，所以马上就有数据。Claude Code 和 Antigravity 从 Tidewatch 开始运行的那一刻起开始积累。
@@ -175,9 +175,10 @@ make dump      # 不开界面，直接打印读到的线程和额度
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/stats-light.png"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></picture></p>
 
 *Token*：每个 Agent 最近 14 天每天用了多少 token，统计自它在这台 Mac 上的日志。
-- 最近 7 天的柱子是实色，再往前 7 天是浅色。
-- 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。鼠标悬停能看到缓存、输入、输出各占多少。
-- 大部分 token 是缓存读取，因为每次调用都会把之前的对话再读一遍。在别的电脑或网页上用的不会算进来。
+- 每根柱子分两段：下面实色是新 token（输入、缓存写入、输出），上面浅色是缓存读取。浅色越多，说明缓存用得越好。
+- 柱子下面：缓存命中率（缓存读取 ÷ 全部提示 token）和最近 7 天的日均用量。
+- 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。鼠标悬停在柱子上能看到当天的数字。
+- 在别的电脑或网页上用的不会算进来。
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每天的 token 柱子和 7 天总量" width="560"></picture></p>
 

@@ -16,6 +16,11 @@ struct TokenTally: Equatable {
 
     var total: Int { input + cacheWrite + cacheRead + output }
     var cached: Int { cacheWrite + cacheRead }
+    /// Share of the prompt served from cache: cache reads ÷ (fresh input + cache writes + cache reads).
+    var cacheHitRate: Double? {
+        let prompt = input + cacheWrite + cacheRead
+        return prompt > 0 ? Double(cacheRead) / Double(prompt) : nil
+    }
 
     static func + (a: TokenTally, b: TokenTally) -> TokenTally {
         TokenTally(input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite,

@@ -586,7 +586,7 @@ struct Footer: View {
                 }
                 Spacer()
             } else if tab == .stats, (statsOverride ?? statsMode) == .tokens {
-                Text(L.t("Counted from each agent's logs on this Mac"))
+                Text(L.t("Faded = cache reads · counted from this Mac's logs"))
                 Spacer()
             } else if tab == .stats {
                 Text(L.t("Peak use of each window · saved locally"))

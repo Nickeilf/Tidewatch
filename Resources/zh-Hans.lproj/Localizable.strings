@@ -115,12 +115,16 @@
 "Dark" = "深色";
 
 /* Stats: tokens */
-"Windows" = "额度窗口";
+"Quota use" = "额度用量";
 "Tokens" = "Token";
 "Tokens per day · last 14 days" = "每天 Token · 最近 14 天";
 "Last 7 days" = "最近 7 天";
 "tokens" = "Token";
 "Prev 7d %@" = "前 7 天 %@";
 "%1$@ cached · %2$@ input · %3$@ output" = "缓存 %1$@ · 输入 %2$@ · 输出 %3$@";
-"%1$@: %2$@ tokens (%3$@ cached)" = "%1$@：%2$@ Token（缓存 %3$@）";
-"Counted from each agent's logs on this Mac" = "统计自本机各 Agent 的日志";
+"%1$@: %2$@ tokens (%3$@ cache reads)" = "%1$@：%2$@ Token（缓存读取 %3$@）";
+" · cache hit %d%%" = " · 缓存命中 %d%%";
+"Faded = cache reads · counted from this Mac's logs" = "浅色 = 缓存读取 · 统计自本机日志";
+"No tokens in the last 7 days" = "最近 7 天没有用量";
+"Avg %@/day" = "日均 %@";
+"Cache hit %d%%" = "缓存命中 %d%%";
