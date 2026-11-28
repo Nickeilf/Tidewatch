@@ -125,6 +125,20 @@ final class WaitingDetectionTests: XCTestCase {
     }
 }
 
+final class LivenessTests: XCTestCase {
+    func testLockProbeSeesAHeldLockAndAFreeOne() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".lock").path
+        FileManager.default.createFile(atPath: path, contents: nil)
+        XCTAssertFalse(Liveness.isLockHeld(path), "nobody holds a fresh lock file")
+        let fd = open(path, O_RDONLY)
+        defer { close(fd) }
+        XCTAssertEqual(flock(fd, LOCK_EX), 0)
+        XCTAssertTrue(Liveness.isLockHeld(path), "an exclusive lock is seen as held")
+        flock(fd, LOCK_UN)
+        XCTAssertFalse(Liveness.isLockHeld(path))
+    }
+}
+
 final class HistoryTests: XCTestCase {
     private func quota(used: Double, reset: Date) -> AgentQuota {
         AgentQuota(agent: .codex, groups: [QuotaGroup(id: "codex", subtitle: "",

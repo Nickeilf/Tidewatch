@@ -239,3 +239,63 @@ enum Fmt {
         return p
     }
 }
+
+// MARK: - Is an agent still there?
+
+/// Logs keep saying "running" or "waiting" after an agent is closed. Codex and the agy CLI hold a lock file
+/// per open thread, so whether anyone still holds it tells whether the thread is really alive.
+enum Liveness {
+    /// True if a live process holds a flock on the file. Probes with a shared, non-blocking lock and releases it at once.
+    static func isLockHeld(_ path: String) -> Bool {
+        let fd = open(path, O_RDONLY)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        if flock(fd, LOCK_SH | LOCK_NB) == 0 {
+            flock(fd, LOCK_UN)
+            return false
+        }
+        return errno == EWOULDBLOCK
+    }
+
+    /// Command lines of the processes that have the file open.
+    static func holders(of path: String) -> [String] {
+        let pids = run("/usr/sbin/lsof", ["-t", path]).split(separator: "\n").map(String.init)
+        guard !pids.isEmpty else { return [] }
+        return run("/bin/ps", ["-o", "command=", "-p", pids.joined(separator: ",")])
+            .split(separator: "\n").map(String.init)
+    }
+
+    struct Proc { let pid: String; let started: Date; let command: String }
+
+    /// All running processes with their start time (one `ps` call).
+    static func processes() -> [Proc] {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE MMM d HH:mm:ss yyyy"
+        return run("/bin/ps", ["-axo", "pid=,lstart=,command="]).split(separator: "\n").compactMap { raw in
+            // "  123 Fri Nov 28 01:58:00 2026 /path/to/cmd args"
+            let parts = raw.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            guard parts.count >= 7, let date = f.date(from: parts[1...5].joined(separator: " ")) else { return nil }
+            return Proc(pid: parts[0], started: date, command: parts[6...].joined(separator: " "))
+        }
+    }
+
+    /// The working directory of a process.
+    static func cwd(of pid: String) -> String? {
+        run("/usr/sbin/lsof", ["-a", "-d", "cwd", "-p", pid, "-Fn"])
+            .split(separator: "\n").first { $0.hasPrefix("n") }.map { String($0.dropFirst()) }
+    }
+
+    private static func run(_ exe: String, _ args: [String]) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+}

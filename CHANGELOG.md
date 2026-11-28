@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- **Closed sessions stayed "Running" or "Waiting".** Tidewatch now checks whether each thread is still open: Antigravity through its per-conversation lock file, and Codex through its thread lock plus the terminal session that owns it.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added

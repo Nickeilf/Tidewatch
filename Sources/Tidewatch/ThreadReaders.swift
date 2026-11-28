@@ -299,13 +299,42 @@ enum CodexThreads {
             }
         }
         let names = threadNames()
+        var terminals: [(started: Date, cwd: String?)]?   // fetched once, only if a thread needs it
         return files.compactMap { file in
             // Status depends on the clock as well as the file, so re-check the age windows on cached results.
             guard var t = cache.value(for: file.0, compute: { parse(file.0, modified: file.1, names: names) }) else { return nil }
             if let n = names[String(t.id.dropFirst(3))] { t.title = n }
             if t.status == .done, Date().timeIntervalSince(t.since) > recentWindow { return nil }
             if t.status != .done, Date().timeIntervalSince(file.1) > 3600 { return nil }
+            if t.status != .done, !isAlive(t, terminals: &terminals) { return nil }
             return t
+        }
+    }
+
+    static let locksDir = Paths.home + "/.codex/thread-writer-locks"
+
+    /// A running or waiting thread is real only if some Codex process still has it open:
+    /// - nobody holds its lock: it was closed;
+    /// - only the background CLI daemon holds it: it belongs to a terminal session, which must still be open,
+    ///   in the same folder, and opened before the thread's current turn started.
+    /// The Codex desktop app holding it counts as alive, since you can answer it there.
+    static func isAlive(_ t: AgentThread, terminals: inout [(started: Date, cwd: String?)]?) -> Bool {
+        let lock = "\(locksDir)/\(t.id.dropFirst(3)).lock"
+        guard FileManager.default.fileExists(atPath: lock) else { return true } // older Codex without locks
+        guard Liveness.isLockHeld(lock) else { return false }
+        let holders = Liveness.holders(of: lock)
+        let onlyDaemon = !holders.isEmpty && holders.allSatisfy { $0.contains("app-server") && !$0.contains(".app/") }
+        guard onlyDaemon else { return true }
+        if terminals == nil {
+            // A terminal session is a plain `codex` command: not one bundled in an app, and not one of its servers.
+            terminals = Liveness.processes().filter { p in
+                let exe = p.command.split(separator: " ").first.map(String.init) ?? ""
+                guard exe == "codex" || exe.hasSuffix("/codex"), !exe.contains(".app/") else { return false }
+                return !p.command.contains("app-server") && !p.command.contains("exec-server")
+            }.map { ($0.started, Liveness.cwd(of: $0.pid)) }
+        }
+        return terminals!.contains { term in
+            term.started <= t.since.addingTimeInterval(5) && (term.cwd == nil || t.cwd == nil || term.cwd == t.cwd)
         }
     }
 
@@ -523,10 +552,13 @@ enum AntigravityThreads {
             do {
                 let raw = r["status"] ?? ""
                 let modified = Fmt.parseISO(r["last_modified_time"]) ?? .distantPast
+                // An agy session holds presence/<id>.lock while it is open; if nobody holds it, the agent exited.
+                let presence = locate(id) { "presence/\($0).lock" }?.path
+                let exited = presence.map { !Liveness.isLockHeld($0) } ?? false
                 // The run status goes back to IDLE while a step waits on the user; the step itself says WAITING.
-                let waitingOnUser = Date().timeIntervalSince(modified) < 86400 && isWaiting(conversation: id)
+                let waitingOnUser = !exited && Date().timeIntervalSince(modified) < 86400 && isWaiting(conversation: id)
                 var status: ThreadStatus, since: Date
-                if raw.hasSuffix("RUNNING") || raw.hasSuffix("BUSY") || raw.hasSuffix("CANCELING") {
+                if !exited, raw.hasSuffix("RUNNING") || raw.hasSuffix("BUSY") || raw.hasSuffix("CANCELING") {
                     status = .running
                     since = Fmt.parseISO(r["last_user_input_time"]) ?? modified
                 } else {
