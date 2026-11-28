@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- App icon and README logo (`make icon`).
+
+### Changed
+- Bundle identifier is now `app.agenttracker.AgentTracker`. macOS treats it as a new app, so it asks for notification permission again, and a per-app language set with `defaults write` needs to be set again.
+- Shorter README with a table of contents.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
@@ -37,6 +44,6 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: https://github.com/Nickeilf/AgentTracker/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Nickeilf/AgentTracker/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Nickeilf/AgentTracker/releases/tag/v0.1.0
+[Unreleased]: ../../compare/v0.2.0...HEAD
+[0.2.0]: ../../compare/v0.1.0...v0.2.0
+[0.1.0]: ../../releases/tag/v0.1.0

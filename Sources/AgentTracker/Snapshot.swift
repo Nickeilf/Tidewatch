@@ -23,6 +23,34 @@ enum Snapshot {
               store: store, to: outputDir + "/quota.png")
     }
 
+    /// The app icon / README logo at 1024 × 1024: three bars in the agents' colours on the popover surface,
+    /// inside the standard macOS icon margin.
+    @MainActor
+    static func logo(to path: String) {
+        let bars: [(AgentKind, CGFloat)] = [(.claude, 0.58), (.codex, 0.86), (.antigravity, 0.42)]
+        let icon = ZStack {
+            RoundedRectangle(cornerRadius: 185, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0x2A2A30), Color(hex: 0x16161A)], startPoint: .top, endPoint: .bottom))
+                .overlay(RoundedRectangle(cornerRadius: 185, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 4))
+                .frame(width: 824, height: 824)
+                .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+            HStack(alignment: .bottom, spacing: 64) {
+                ForEach(bars, id: \.0) { agent, h in
+                    Capsule().fill(agent.color).frame(width: 120, height: 440 * h)
+                }
+            }
+            .frame(height: 440, alignment: .bottom)
+        }
+        .frame(width: 1024, height: 1024)
+
+        let renderer = ImageRenderer(content: icon)
+        renderer.scale = 1
+        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: URL(fileURLWithPath: path))
+        print("Wrote \(path)")
+    }
+
     private static func framed<V: View>(_ v: V) -> some View {
         v.clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0x34343A)))

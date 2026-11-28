@@ -7,7 +7,7 @@ Thanks for helping. This project depends on undocumented local formats from thre
 Agent updates are the most common cause of breakage. If a thread, an activity line or a quota stops showing up:
 
 1. Run `make dump` and note what is missing or wrong.
-2. [Open a bug report](https://github.com/Nickeilf/AgentTracker/issues/new?template=bug_report.yml) with:
+2. [Open a bug report](../../issues/new?template=bug_report.yml) with:
    - the agent and its version (`claude --version`, `codex --version`, `agy changelog | head`);
    - a **redacted** sample of the relevant input. For example, one line of the session log, or the output of `claude -p "/usage"`. Remove prompts, file paths, project names, account IDs and anything else personal.
 

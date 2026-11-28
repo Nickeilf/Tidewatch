@@ -7,6 +7,9 @@ enum Entry {
         let args = CommandLine.arguments
         if args.contains("--dump") {
             Dump.run()
+        } else if let i = args.firstIndex(of: "--logo") {
+            let path = args.indices.contains(i + 1) ? args[i + 1] : "docs/images/logo.png"
+            MainActor.assumeIsolated { Snapshot.logo(to: path) }
         } else if let i = args.firstIndex(of: "--snapshot") {
             let dir = args.indices.contains(i + 1) ? args[i + 1] : "docs/images"
             if let j = args.firstIndex(of: "--lang"), args.indices.contains(j + 1) {

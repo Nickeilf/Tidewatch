@@ -1,4 +1,4 @@
-.PHONY: build app install run test dump snapshot snapshot-zh clean
+.PHONY: build app install run test dump snapshot snapshot-zh icon clean
 
 build:          ## Compile a release binary
 	swift build -c release
@@ -24,6 +24,10 @@ snapshot: build ## Re-render the English README screenshots from sample data
 
 snapshot-zh: build ## Re-render the Chinese README screenshots
 	.build/release/AgentTracker --snapshot docs/images/zh --lang zh-Hans
+
+icon: build     ## Re-render docs/images/logo.png and Resources/AppIcon.icns
+	.build/release/AgentTracker --logo docs/images/logo.png
+	scripts/make-icon.sh docs/images/logo.png Resources/AppIcon.icns
 
 clean:
 	rm -rf .build build

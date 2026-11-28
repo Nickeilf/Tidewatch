@@ -11,4 +11,4 @@ AgentTracker runs as your user, without a sandbox, so it can see the agents' fil
 
 ## Reporting a vulnerability
 
-If you find a way AgentTracker could expose data or be abused, report it privately. Use [GitHub's private vulnerability reporting](https://github.com/Nickeilf/AgentTracker/security/advisories/new) rather than a public issue. You'll get a reply within a week.
+If you find a way AgentTracker could expose data or be abused, report it privately. Use [GitHub's private vulnerability reporting](../../security/advisories/new) rather than a public issue. You'll get a reply within a week.
