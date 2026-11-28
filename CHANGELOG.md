@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-28
+
 ### Changed
 - No plan names under agents. Antigravity doesn't report its plan, so none is shown for any agent. A subtitle now only names a limit group, and only for an agent with more than one (Antigravity's Gemini, and Claude and GPT, on the Quota tab).
 
@@ -152,7 +154,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.12.1...HEAD
+[Unreleased]: ../../compare/v0.13.0...HEAD
+[0.13.0]: ../../compare/v0.12.1...v0.13.0
 [0.12.1]: ../../compare/v0.12.0...v0.12.1
 [0.12.0]: ../../compare/v0.11.0...v0.12.0
 [0.11.0]: ../../compare/v0.10.0...v0.11.0
