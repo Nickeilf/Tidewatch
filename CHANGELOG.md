@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Settings → Appearance: match the system, or always light or dark.
+- Settings → Menu bar icon: colour, or monochrome like other menu bar icons.
+
+### Fixed
+- The menu bar icon follows the menu bar's own light or dark look, which depends on the wallpaper, instead of the system setting.
+
 ## [0.8.0] - 2026-11-28
 
 ### Added

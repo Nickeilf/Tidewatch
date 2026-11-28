@@ -9,6 +9,7 @@ enum Tab { case activity, quota, stats }
 struct PopoverView: View {
     @EnvironmentObject var store: Store
     @Environment(\.isSnapshot) private var isSnapshot
+    @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system
     @State private var tab: Tab
 
     init(initialTab: Tab = .activity) {
@@ -31,9 +32,10 @@ struct PopoverView: View {
         }
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
-        .background { if !isSnapshot { WindowFitter() } }
+        .background { if !isSnapshot { WindowFitter(appearance: appearance.nsAppearance) } }
         .background(Theme.surface)
         .foregroundStyle(Theme.text)
+        .modifier(SchemeOverride(scheme: isSnapshot ? nil : appearance.colorScheme))
     }
 }
 
@@ -41,10 +43,18 @@ struct PopoverView: View {
 /// taller quota tab to the activity tab left a too-tall window. This measures the content and
 /// sets the window to exactly that height, keeping its top edge under the menu bar.
 struct WindowFitter: NSViewRepresentable {
+    /// nil follows the system; otherwise the popover window is forced light or dark.
+    var appearance: NSAppearance?
+
     func makeNSView(context: Context) -> FitterView { FitterView() }
-    func updateNSView(_ view: FitterView, context: Context) { view.fit() }
+    func updateNSView(_ view: FitterView, context: Context) {
+        view.appearanceSetting = appearance
+        view.fit()
+    }
 
     final class FitterView: NSView {
+        var appearanceSetting: NSAppearance?
+
         override func layout() {
             super.layout()
             fit()
@@ -60,6 +70,7 @@ struct WindowFitter: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window = self.window else { return }
                 // Even mid-resize, any uncovered area shows the popover color instead of see-through.
+                if window.appearance != self.appearanceSetting { window.appearance = self.appearanceSetting }
                 window.backgroundColor = Theme.surfaceNS
                 let target = self.bounds.height
                 guard target > 0, abs(window.contentLayoutRect.height - target) > 0.5 else { return }
@@ -162,8 +173,18 @@ struct Header: View {
     }
 }
 
+/// Applies the user's light/dark choice; nil leaves the system's.
+struct SchemeOverride: ViewModifier {
+    let scheme: ColorScheme?
+    func body(content: Content) -> some View {
+        if let scheme { content.environment(\.colorScheme, scheme) } else { content }
+    }
+}
+
 struct SettingsMenu: View {
     @EnvironmentObject var store: Store
+    @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system
+    @AppStorage(MenuBarStyle.key) private var menuBarStyle = MenuBarStyle.colour
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
@@ -187,6 +208,13 @@ struct SettingsMenu: View {
             Divider()
             Toggle(L.t("Notify when an agent is waiting for you"), isOn: $store.notifyWaiting)
             Toggle(L.t("Notify when a quota drops below 20%"), isOn: $store.notifyLowQuota)
+            Divider()
+            Picker(L.t("Appearance"), selection: $appearance) {
+                ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+            }
+            Picker(L.t("Menu bar icon"), selection: $menuBarStyle) {
+                ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
+            }
             Divider()
             Button(L.t("Quit Tidewatch")) { NSApp.terminate(nil) }
         } label: {

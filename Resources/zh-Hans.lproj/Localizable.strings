@@ -107,3 +107,12 @@
 "file" = "文件";
 "Antigravity conversation" = "Antigravity 对话";
 "Step %@" = "第 %@ 步";
+
+/* Settings: appearance */
+"Appearance" = "外观";
+"Match System" = "跟随系统";
+"Light" = "浅色";
+"Dark" = "深色";
+"Menu bar icon" = "菜单栏图标";
+"Colour" = "彩色";
+"Monochrome" = "单色";

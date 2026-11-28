@@ -212,3 +212,23 @@ final class QuotaWindowTests: IsolatedTestCase {
         XCTAssertNotNil(Fmt.parseISO("2026-11-28T04:27:45Z"))
     }
 }
+
+final class MenuBarIconTests: IsolatedTestCase {
+    func testMonochromeIsATemplateAndColourIsNot() {
+        let mono = MenuBarIcon.image(heights: [1, 0, 2], count: 3, waiting: true, style: .monochrome)
+        let colour = MenuBarIcon.image(heights: [1, 0, 2], count: 3, waiting: true, style: .colour, dark: true)
+        XCTAssertTrue(mono.isTemplate, "monochrome is tinted by macOS")
+        XCTAssertFalse(colour.isTemplate, "colour keeps the agents' colours")
+        XCTAssertEqual(mono.size, colour.size)
+    }
+
+    func testSettingsHaveTranslations() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/zh-Hans.lproj/Localizable.strings")
+        let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+        for key in ["Appearance", "Match System", "Light", "Dark", "Menu bar icon", "Colour", "Monochrome"] {
+            XCTAssertNotNil(table[key], key)
+        }
+    }
+}

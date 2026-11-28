@@ -62,6 +62,8 @@ enum Dump {
 struct TidewatchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
+    @ObservedObject private var menuBar = MenuBarAppearance.shared
+    @AppStorage(MenuBarStyle.key) private var menuBarStyle = MenuBarStyle.colour
 
     var body: some Scene {
         MenuBarExtra {
@@ -71,7 +73,9 @@ struct TidewatchApp: App {
             Image(nsImage: MenuBarIcon.image(
                 heights: AgentKind.allCases.map { store.activeCount($0) },
                 count: store.activeCount,
-                waiting: store.waitingCount > 0))
+                waiting: store.waitingCount > 0,
+                style: menuBarStyle,
+                dark: menuBar.isDark))
         }
         .menuBarExtraStyle(.window)
     }
@@ -79,8 +83,13 @@ struct TidewatchApp: App {
 
 /// Three rounded bars, one per agent in its own colour, whose height follows that agent's active thread count,
 /// plus the total count and an amber dot when something waits for the user. Agents with nothing running stay grey.
+/// In colour style the neutral parts are resolved for the menu bar's own appearance (`dark`), which follows the
+/// wallpaper rather than the system setting. Monochrome style is a template image that macOS tints itself.
 enum MenuBarIcon {
-    static func image(heights counts: [Int], count: Int, waiting: Bool) -> NSImage {
+    static func image(heights counts: [Int], count: Int, waiting: Bool,
+                      style: MenuBarStyle = .colour, dark: Bool = false) -> NSImage {
+        let mono = style == .monochrome
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
         let idle = count == 0
         let text = idle ? "" : "\(count)"
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
@@ -89,25 +98,30 @@ enum MenuBarIcon {
         let size = NSSize(width: ceil(width), height: 16)
 
         let image = NSImage(size: size, flipped: false) { _ in
-            // Drawn at display time, so labelColor matches the current menu bar appearance.
-            let ink = idle ? NSColor.secondaryLabelColor : NSColor.labelColor
-            for (i, n) in counts.prefix(3).enumerated() {
-                let h: CGFloat = n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3)
-                let x = 2 + CGFloat(i) * 4.5
-                let color = n == 0 ? NSColor.tertiaryLabelColor : AgentKind.allCases[i].menuBarColor
-                color.setFill()
-                NSBezierPath(roundedRect: NSRect(x: x, y: 2, width: 3, height: h), xRadius: 1.5, yRadius: 1.5).fill()
+            func draw() {
+                // Template images only use alpha: full for active parts, faded for idle ones.
+                let ink = mono ? NSColor.black.withAlphaComponent(idle ? 0.5 : 1)
+                               : (idle ? NSColor.secondaryLabelColor : NSColor.labelColor)
+                for (i, n) in counts.prefix(3).enumerated() {
+                    let h: CGFloat = n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3)
+                    let x = 2 + CGFloat(i) * 4.5
+                    let color: NSColor = mono ? .black.withAlphaComponent(n == 0 ? 0.35 : 1)
+                                              : (n == 0 ? .tertiaryLabelColor : AgentKind.allCases[i].menuBarColor)
+                    color.setFill()
+                    NSBezierPath(roundedRect: NSRect(x: x, y: 2, width: 3, height: h), xRadius: 1.5, yRadius: 1.5).fill()
+                }
+                if !text.isEmpty {
+                    (text as NSString).draw(at: NSPoint(x: 19, y: 1), withAttributes: [.font: font, .foregroundColor: ink])
+                }
+                if waiting {
+                    (mono ? NSColor.black : NSColor(srgbRed: 0.96, green: 0.71, blue: 0.27, alpha: 1)).setFill()
+                    NSBezierPath(ovalIn: NSRect(x: width - 7, y: 5, width: 6, height: 6)).fill()
+                }
             }
-            if !text.isEmpty {
-                (text as NSString).draw(at: NSPoint(x: 19, y: 1), withAttributes: [.font: font, .foregroundColor: ink])
-            }
-            if waiting {
-                NSColor(srgbRed: 0.96, green: 0.71, blue: 0.27, alpha: 1).setFill()
-                NSBezierPath(ovalIn: NSRect(x: width - 7, y: 5, width: 6, height: 6)).fill()
-            }
+            if mono { draw() } else { appearance.performAsCurrentDrawingAppearance(draw) }
             return true
         }
-        image.isTemplate = false
+        image.isTemplate = mono
         return image
     }
 }
@@ -116,6 +130,7 @@ enum MenuBarIcon {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
+        MenuBarAppearance.shared.start()
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
