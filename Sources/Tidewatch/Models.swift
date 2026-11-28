@@ -138,6 +138,11 @@ struct QuotaGroup: Identifiable, Equatable {
     var subtitle: String
     var fiveHour: QuotaWindow?
     var weekly: QuotaWindow?
+    /// Short name shown next to the numbers when an agent shows more than one group, e.g. "Gemini".
+    var tag: String = ""
+
+    /// True when neither window has started counting in this period.
+    var isUnused: Bool { [fiveHour, weekly].compactMap { $0 }.allSatisfy(\.unused) }
 
     var lowest: Double? {
         [fiveHour, weekly].compactMap { $0 }.filter { !$0.unused }.map(\.remaining).min()
@@ -149,6 +154,13 @@ struct AgentQuota: Equatable {
     var groups: [QuotaGroup]
     var error: String?
     var updatedAt: Date
+
+    /// Groups worth a row: the ones used in this period. An unused group (Antigravity's Claude and GPT models
+    /// when you only use Gemini) is hidden until it's used. If nothing is used yet, the first group stays.
+    var visibleGroups: [QuotaGroup] {
+        let used = groups.filter { !$0.isUnused }
+        return used.isEmpty ? Array(groups.prefix(1)) : used
+    }
 
     /// The group with the least quota left, used for the compact strip.
     var tightestGroup: QuotaGroup? {

@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Quota tab: a limit group you haven't used in this period is hidden, so Antigravity normally shows one Gemini row with no subtitle, like the other agents. Once both groups are in use, each row gets a short tag (Gemini, Claude · GPT) beside the bars.
+
 ## [0.13.0] - 2026-11-28
 
 ### Changed

@@ -164,6 +164,23 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(FileManager.default.contents(atPath: QuotaHistory.path), before)
     }
 
+    func testUnusedGroupsHideUntilUsed() {
+        let used = QuotaWindow(remaining: 0.6, resetsAt: Date().addingTimeInterval(3600), windowSeconds: 18000)
+        let idle = QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 18000, unused: true)
+        func quota(_ second: QuotaWindow) -> AgentQuota {
+            AgentQuota(agent: .antigravity, groups: [
+                QuotaGroup(id: "gemini", subtitle: "", fiveHour: used, weekly: used, tag: "Gemini"),
+                QuotaGroup(id: "3p", subtitle: "", fiveHour: second, weekly: second, tag: "Claude · GPT"),
+            ], updatedAt: Date())
+        }
+        XCTAssertEqual(quota(idle).visibleGroups.map(\.id), ["gemini"], "an unused group is hidden")
+        XCTAssertEqual(quota(used).visibleGroups.map(\.id), ["gemini", "3p"], "it appears once used")
+        let nothing = AgentQuota(agent: .antigravity, groups: [
+            QuotaGroup(id: "gemini", subtitle: "", fiveHour: idle, weekly: idle),
+            QuotaGroup(id: "3p", subtitle: "", fiveHour: idle, weekly: idle)], updatedAt: Date())
+        XCTAssertEqual(nothing.visibleGroups.map(\.id), ["gemini"], "with nothing used, the first group stays")
+    }
+
     func testGroupLabelsOnlyWhenAnAgentHasSeveral() {
         func rec(_ agent: AgentKind, _ group: String, _ label: String) -> WindowRecord {
             WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "5h",

@@ -58,7 +58,7 @@ enum AntigravityQuota {
             }
             q.groups = groups.map { g in
                 let name = g["name"] as? String ?? ""
-                var group = QuotaGroup(id: name, subtitle: groupLabel(name))
+                var group = QuotaGroup(id: name, subtitle: groupLabel(name), tag: groupTag(name))
                 for b in g["buckets"] as? [[String: Any]] ?? [] {
                     let frac = (b["remaining_fraction"] as? NSNumber)?.doubleValue ?? 1
                     let reset = Fmt.parseISO(b["reset_time"] as? String)
@@ -77,6 +77,14 @@ enum AntigravityQuota {
             q.error = "\(error)"
         }
         return q
+    }
+
+    private static func groupTag(_ name: String) -> String {
+        switch name.lowercased() {
+        case let n where n.hasPrefix("gemini"): return "Gemini"
+        case let n where n.contains("claude") && n.contains("gpt"): return "Claude · GPT"
+        default: return name
+        }
     }
 
     private static func groupLabel(_ name: String) -> String {

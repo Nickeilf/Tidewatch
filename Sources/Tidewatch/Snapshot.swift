@@ -222,10 +222,10 @@ enum SampleData {
                 QuotaGroup(id: "codex", subtitle: "", fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
             ], updatedAt: now),
             .antigravity: AgentQuota(agent: .antigravity, groups: [
-                QuotaGroup(id: "gemini", subtitle: L.t("Gemini models"), fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168)),
+                QuotaGroup(id: "gemini", subtitle: L.t("Gemini models"), fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168), tag: "Gemini"),
                 QuotaGroup(id: "claude-gpt", subtitle: L.t("Claude and GPT models"),
                            fiveHour: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 5 * 3600, unused: true),
-                           weekly: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 7 * 86400, unused: true)),
+                           weekly: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 7 * 86400, unused: true), tag: "Claude · GPT"),
             ], updatedAt: now),
         ]
     }

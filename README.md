@@ -162,6 +162,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 - Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 
 **Quota tab.** Remaining share and reset time for each window.
+- Antigravity has separate limits for Gemini and for Claude and GPT models. Only the Gemini row shows until you use the other group; then each row gets a small tag (*Gemini*, *Claude · GPT*).
 - The marker line shows where you'd be at an even pace.
 - A bar left of the marker means you're burning fast. The note then turns amber (*fast*) or red (*runs out* before the reset).
 

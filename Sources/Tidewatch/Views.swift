@@ -489,7 +489,7 @@ struct QuotaTable: View {
 
     private func card(_ agent: AgentKind) -> some View {
         let q = store.quotas[agent]
-        let groups = q?.groups ?? []
+        let groups = q?.visibleGroups ?? []
         let low = groups.contains { [$0.fiveHour, $0.weekly].contains { $0?.isLow == true } }
         return VStack(spacing: 0) {
             if groups.isEmpty {
@@ -497,8 +497,9 @@ struct QuotaTable: View {
             } else {
                 ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
                     if i > 0 { Hairline() }
-                    // Group names only matter when an agent has several limit groups (Antigravity); no plan names.
-                    row(agent: agent, showName: i == 0, subtitle: groups.count > 1 ? g.subtitle : "", group: g)
+                    // No subtitles under names. When several groups show (Antigravity, once both are used),
+                    // each number gets a short group tag instead.
+                    row(agent: agent, showName: i == 0, subtitle: "", group: g, tag: groups.count > 1 ? g.tag : nil)
                 }
             }
         }
@@ -506,15 +507,19 @@ struct QuotaTable: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(low ? Theme.redBorder : Theme.hairline))
     }
 
-    private func row(agent: AgentKind, showName: Bool, subtitle: String, group: QuotaGroup?) -> some View {
+    private func row(agent: AgentKind, showName: Bool, subtitle: String, group: QuotaGroup?, tag: String? = nil) -> some View {
         LazyVGrid(columns: columns, alignment: .leading) {
             HStack(spacing: 8) {
                 if showName { Monogram(agent: agent) } else { Color.clear.frame(width: 16, height: 16) }
                 VStack(alignment: .leading, spacing: 1) {
-                    if showName { Text(agent.name).font(.system(size: 12, weight: .bold)) }
+                    if showName { Text(agent.name).font(.system(size: 12, weight: .bold)).lineLimit(1).fixedSize() }
                     if !subtitle.isEmpty {
                         Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.textMuted).lineLimit(1)
                     }
+                }
+                if let tag, !tag.isEmpty {
+                    Spacer(minLength: 4)
+                    GroupTag(text: tag)
                 }
             }
             if let group {
@@ -523,6 +528,22 @@ struct QuotaTable: View {
             }
         }
         .padding(12)
+    }
+}
+
+/// A limit group's short name ("Gemini", "Claude · GPT"), shown at the right of the name column when an agent
+/// shows more than one group.
+struct GroupTag: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .frame(height: 18)
+            .background(Theme.control, in: RoundedRectangle(cornerRadius: 4))
     }
 }
 
