@@ -44,6 +44,14 @@ enum Dump {
                     print("  \(g.subtitle)  5h: \(w(g.fiveHour))  weekly: \(w(g.weekly))")
                 }
             }
+            QuotaHistory.shared.backfillCodex()
+            let history = QuotaHistory.shared.all
+            print("\nHistory (\(QuotaHistory.path))")
+            for g in QuotaHistory.groups(history) {
+                let five = QuotaHistory.stats(history, agent: g.agent, group: g.group, window: "5h", days: 7)
+                let avg = five.averageUsed.map { "\(Int($0 * 100))%" } ?? "—"
+                print("  \(g.agent.name) \(g.label)  5h windows (7 days): \(five.finished.count) finished, avg \(avg), \(five.maxedCount) maxed")
+            }
             done.signal()
         }
         done.wait()

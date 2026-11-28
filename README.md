@@ -46,6 +46,7 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 - 🟡 **"Needs you" alerts.** Notifications that say exactly what's being asked, such as *"Claude Code needs your approval: Run `npm test`"* or the agent's question. Click one to jump to the agent.
 - 📊 **5-hour and weekly quotas** for all three agents in one table.
 - ⏱️ **A pace marker** shows whether you'll run out before the reset.
+- 📈 **Usage history.** How much of every 5-hour window and every week you actually used, so you know whether you're leaving quota on the table.
 - 📍 **A menu bar icon that means something.** One bar per agent, height = active threads.
 - 🌏 **English and 简体中文**, following your macOS language.
 - 🪶 **Tiny.** Native SwiftUI with zero dependencies; reads logs incrementally.
@@ -161,6 +162,13 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 - The white marker shows where you'd be at an even pace.
 - A bar left of the marker means you're burning fast. The note then turns amber (*fast*) or red (*runs out* before the reset).
 
+**Stats tab.** One bar per 5-hour window over the last 7 days, with the bar height showing that window's peak use.
+- Below the bars: how many windows, their average use, and how many you maxed out.
+- On the right: this week's usage so far and last week's total.
+- Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.
+
+<p align="center"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></p>
+
 **⚙️ menu.** Refresh, toggle each notification type, or quit. Threads refresh every 5 s and quotas every 2 min.
 
 **🌏 Language.** Tidewatch follows macOS. To pick a language for this app only:
@@ -174,7 +182,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # or en
 - 🏠 **Local only.** It reads files in your home folder and runs the agents' own CLIs. Tidewatch itself makes no network requests.
 - 🔑 **No credentials.** Tokens, the Keychain and API keys are never touched.
 - 📵 **No telemetry.** Nothing is collected.
-- 👀 **Read-only.** It never writes to an agent's files.
+- 👀 **Read-only.** It never writes to an agent's files. Its own usage history is a small file at `~/.tidewatch/history.json`.
 
 ## 🧰 Troubleshooting
 
@@ -208,10 +216,10 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 ## 🗺️ Roadmap
 
 - [x] English and Simplified Chinese UI
+- [x] Usage history and stats
 - [ ] "Needs you" for Antigravity; verified approval events for Codex desktop
 - [ ] Click a thread to open that exact conversation
 - [ ] Notarized build and Homebrew cask
-- [ ] Quota history sparkline
 - [ ] More agents: Gemini CLI, Cursor, Aider…
 
 ## 🤝 Contributing

@@ -44,6 +44,19 @@
 "resets in %@" = "%@ 后重置";
 "resets %@" = "%@ 重置";
 
+/* Stats tab */
+"Stats" = "统计";
+"5-hour windows · last 7 days" = "5 小时窗口 · 最近 7 天";
+"used this week" = "本周已用";
+"Last week %d%%" = "上周用了 %d%%";
+"No full week yet" = "还没有完整的一周";
+"No windows yet" = "还没有窗口";
+"First window still running" = "第一个窗口还在进行中";
+"%1$d windows · avg %2$d%%" = "%1$d 个窗口 · 平均 %2$d%%";
+" · %d maxed" = " · %d 个用满";
+"No history yet. Tidewatch saves every quota window as it runs, so the first bars appear within a few minutes." = "还没有历史记录。Tidewatch 会在每个额度窗口运行时记下用量，几分钟后就会出现第一根柱子。";
+"Peak use of each window · saved locally" = "每个窗口的最高用量 · 只存在本机";
+
 /* Footer */
 "%d done in the last 30 min" = "最近 30 分钟完成 %d 个";
 "Refreshing…" = "刷新中…";

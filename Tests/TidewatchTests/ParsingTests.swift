@@ -103,6 +103,41 @@ final class InputRequestTests: XCTestCase {
     }
 }
 
+final class HistoryTests: XCTestCase {
+    private func quota(used: Double, reset: Date) -> AgentQuota {
+        AgentQuota(agent: .codex, groups: [QuotaGroup(id: "codex", subtitle: "",
+            fiveHour: QuotaWindow(remaining: 1 - used, resetsAt: reset, windowSeconds: 5 * 3600), weekly: nil)], updatedAt: Date())
+    }
+
+    func testSameWindowKeepsPeakAndNewWindowStartsNewCycle() {
+        let h = QuotaHistory(records: [])
+        let now = Date()
+        let first = now.addingTimeInterval(3600)
+        h.record([quota(used: 0.30, reset: first)], at: now)
+        h.record([quota(used: 0.55, reset: first.addingTimeInterval(120))], at: now)   // same cycle, reset read 2 min later
+        h.record([quota(used: 0.10, reset: first.addingTimeInterval(120))], at: now)   // lower reading never lowers the peak
+        h.record([quota(used: 0.05, reset: first.addingTimeInterval(5 * 3600))], at: now) // next window
+        let fives = h.all.filter { $0.window == "5h" }
+        XCTAssertEqual(fives.count, 2)
+        XCTAssertEqual(fives[0].peakUsed, 0.55, accuracy: 0.001)
+        XCTAssertEqual(fives[1].peakUsed, 0.05, accuracy: 0.001)
+    }
+
+    func testStatsAverageOnlyFinishedWindows() {
+        let now = Date()
+        func rec(_ hoursFromNow: Double, _ used: Double) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                         resetsAt: now.addingTimeInterval(hoursFromNow * 3600), length: 5 * 3600, peakUsed: used, lastSeen: now)
+        }
+        let records = [rec(-200, 0.9), rec(-30, 0.4), rec(-10, 1.0), rec(2, 0.2)]   // first is older than 7 days
+        let s = QuotaHistory.stats(records, agent: .codex, group: "codex", window: "5h", days: 7, now: now)
+        XCTAssertEqual(s.cycles.count, 3)
+        XCTAssertEqual(s.finished.count, 2)
+        XCTAssertEqual(s.averageUsed ?? 0, 0.7, accuracy: 0.001)
+        XCTAssertEqual(s.maxedCount, 1)
+    }
+}
+
 final class LocalizationTests: XCTestCase {
     /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
     func testChineseTableKeepsPlaceholders() throws {

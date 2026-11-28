@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Stats tab.** It shows the peak use of every 5-hour window over the last 7 days, with average use, the number of maxed-out windows, and this week's and last week's totals. History is stored in `~/.tidewatch/history.json`, and Codex's past week is rebuilt from its own logs.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

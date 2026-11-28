@@ -4,7 +4,7 @@ import SwiftUI
 // Layout follows the design canvas: one 16pt content edge, a 16pt icon column with text starting at 40pt,
 // a 4pt spacing rhythm, and type at 11 / 12 / 13 / 14.
 
-enum Tab { case activity, quota }
+enum Tab { case activity, quota, stats }
 
 struct PopoverView: View {
     @EnvironmentObject var store: Store
@@ -18,11 +18,14 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             Header(tab: $tab)
-            if tab == .activity {
+            switch tab {
+            case .activity:
                 QuotaStrip()
                 ActivityList()
-            } else {
+            case .quota:
                 QuotaTable()
+            case .stats:
+                StatsView()
             }
             Footer(tab: tab)
         }
@@ -104,6 +107,7 @@ struct Header: View {
             HStack(spacing: 2) {
                 tabButton(L.t("Activity"), .activity)
                 tabButton(L.t("Quota"), .quota)
+                tabButton(L.t("Stats"), .stats)
             }
             .padding(2)
             .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
@@ -132,7 +136,7 @@ struct Header: View {
             Text(title)
                 .font(.system(size: 12, weight: on ? .semibold : .medium))
                 .foregroundStyle(on ? Theme.text : Color(hex: 0xB4B4BC))
-                .frame(width: 64, height: 24)
+                .frame(width: 58, height: 24)
                 .background(on ? Theme.controlOn : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
@@ -482,6 +486,10 @@ struct Footer: View {
                 }
                 Spacer()
                 if store.doneCount > 0 { Text(L.f("%d done in the last 30 min", store.doneCount)) }
+            } else if tab == .stats {
+                Text(L.t("Peak use of each window · saved locally"))
+                Spacer()
+                Text("~/.tidewatch/history.json").font(.system(size: 11, design: .monospaced))
             } else {
                 RoundedRectangle(cornerRadius: 1).fill(Theme.text).frame(width: 2, height: 10)
                 Text(L.t("White line = where you'd be at an even pace"))

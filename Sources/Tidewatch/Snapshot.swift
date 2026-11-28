@@ -21,6 +21,8 @@ enum Snapshot {
               store: store, to: outputDir + "/activity.png")
         write(framed(PopoverView(initialTab: .quota)).padding(32).background(Color(hex: 0x0F1115)),
               store: store, to: outputDir + "/quota.png")
+        write(framed(PopoverView(initialTab: .stats)).padding(32).background(Color(hex: 0x0F1115)),
+              store: store, to: outputDir + "/stats.png")
     }
 
     /// The app icon / README logo at 1024 × 1024: three bars in the agents' colours on the popover surface,
@@ -83,6 +85,30 @@ extension EnvironmentValues {
 // MARK: - Sample data (fictional)
 
 enum SampleData {
+    /// A plausible week: a few 5-hour windows a day with varied use, and weekly cycles.
+    static func history(now: Date = Date()) -> [WindowRecord] {
+        var out: [WindowRecord] = []
+        let profiles: [(AgentKind, String, String, [Double])] = [
+            (.claude, "claude", L.f("%@ plan", "Max"), [0.42, 0.88, 1.0, 0.35, 0.71, 0.96, 0.55, 0.62, 0.81, 1.0, 0.47, 0.66, 0.92, 0.38, 0.62]),
+            (.codex, "codex", L.f("%@ plan", "Plus"), [0.21, 0.35, 0.18, 0.64, 0.40, 0.29, 0.55, 0.33, 0.44]),
+            (.antigravity, "gemini", L.t("Gemini models"), [0.55, 0.93, 0.71, 1.0, 0.64, 0.88]),
+        ]
+        for (agent, group, label, uses) in profiles {
+            for (i, used) in uses.enumerated() {
+                let reset = now.addingTimeInterval(-Double(uses.count - 1 - i) * 11 * 3600 + 2 * 3600)
+                out.append(WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "5h",
+                                        resetsAt: reset, length: 5 * 3600, peakUsed: used, lastSeen: min(now, reset)))
+            }
+            let weekly: [Double] = agent == .codex ? [0.52, 0.24] : (agent == .claude ? [0.97, 0.41] : [0.78, 0.40])
+            for (i, used) in weekly.enumerated() {
+                let reset = now.addingTimeInterval(Double(i) * 7 * 86400 + 3 * 86400 - 7 * 86400)
+                out.append(WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "weekly",
+                                        resetsAt: reset, length: 7 * 86400, peakUsed: used, lastSeen: min(now, reset)))
+            }
+        }
+        return out
+    }
+
     static func threads(now: Date = Date()) -> [AgentThread] {
         func ago(_ m: Double) -> Date { now.addingTimeInterval(-m * 60) }
         guard L.isChinese else {

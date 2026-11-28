@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published private(set) var quotas: [AgentKind: AgentQuota] = [:]
     @Published private(set) var threadsUpdatedAt: Date?
     @Published private(set) var loadingQuotas = false
+    /// Past quota windows, for the Stats tab.
+    @Published private(set) var history: [WindowRecord] = []
 
     @Published var notifyLowQuota: Bool = UserDefaults.standard.object(forKey: "notifyLowQuota") as? Bool ?? true {
         didSet { UserDefaults.standard.set(notifyLowQuota, forKey: "notifyLowQuota") }
@@ -29,6 +31,7 @@ final class Store: ObservableObject {
         threads = SampleData.threads()
         quotas = SampleData.quotas()
         threadsUpdatedAt = Date().addingTimeInterval(-3)
+        history = SampleData.history()
     }
 
     init() {
@@ -38,6 +41,12 @@ final class Store: ObservableObject {
             }
         }
         refreshThreads()
+        history = QuotaHistory.shared.all
+        Task.detached(priority: .background) {
+            QuotaHistory.shared.backfillCodex()
+            let all = QuotaHistory.shared.all
+            await MainActor.run { self.history = all }
+        }
         Task { await refreshQuotas() }
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshThreads() }
@@ -101,6 +110,12 @@ final class Store: ObservableObject {
         }
         loadingQuotas = false
         notifyLow()
+        let snapshot = quotas.values.filter { $0.error == nil }
+        Task.detached(priority: .utility) {
+            QuotaHistory.shared.record(Array(snapshot))
+            let all = QuotaHistory.shared.all
+            await MainActor.run { self.history = all }
+        }
     }
 
     // MARK: Notifications
