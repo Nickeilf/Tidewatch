@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-11-28
+
 ### Changed
 - Tests are fully separated from real data. Under XCTest, Tidewatch's data folder is a temp folder, and every test writes its fixtures to its own temp folder, which is removed afterwards. A test fails if any data path points at `~/.tidewatch`.
 - `TIDEWATCH_HOME` overrides the data folder (default `~/.tidewatch`).
@@ -101,7 +103,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.7.3...HEAD
+[Unreleased]: ../../compare/v0.7.4...HEAD
+[0.7.4]: ../../compare/v0.7.3...v0.7.4
 [0.7.3]: ../../compare/v0.7.2...v0.7.3
 [0.7.2]: ../../compare/v0.7.1...v0.7.2
 [0.7.1]: ../../compare/v0.7.0...v0.7.1
