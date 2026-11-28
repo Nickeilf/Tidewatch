@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "AgentTracker",
+    name: "Tidewatch",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "AgentTracker",
-            path: "Sources/AgentTracker",
+            name: "Tidewatch",
+            path: "Sources/Tidewatch",
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .testTarget(
-            name: "AgentTrackerTests",
-            dependencies: ["AgentTracker"],
-            path: "Tests/AgentTrackerTests"
+            name: "TidewatchTests",
+            dependencies: ["Tidewatch"],
+            path: "Tests/TidewatchTests"
         ),
     ]
 )

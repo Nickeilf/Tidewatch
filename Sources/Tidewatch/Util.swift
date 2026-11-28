@@ -152,7 +152,7 @@ enum SQLiteReader {
     /// Opens the live database read-only; if that fails (e.g. WAL locking), queries a temporary copy.
     static func query(_ path: String, _ sql: String) -> [[String: String]] {
         if let rows = run(path, sql) { return rows }
-        let tmp = NSTemporaryDirectory() + "agenttracker-" + UUID().uuidString
+        let tmp = NSTemporaryDirectory() + "tidewatch-" + UUID().uuidString
         try? FileManager.default.createDirectory(atPath: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: tmp) }
         let base = tmp + "/db.sqlite"

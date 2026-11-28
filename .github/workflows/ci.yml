@@ -30,6 +30,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AgentTracker-${{ github.sha }}
-          path: build/AgentTracker-*.zip
+          name: Tidewatch-${{ github.sha }}
+          path: build/Tidewatch-*.zip
           retention-days: 7

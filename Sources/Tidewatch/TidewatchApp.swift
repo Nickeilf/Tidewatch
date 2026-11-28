@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 @main
 enum Entry {
@@ -17,12 +18,12 @@ enum Entry {
             }
             MainActor.assumeIsolated { Snapshot.run(outputDir: dir) }
         } else {
-            AgentTrackerApp.main()
+            TidewatchApp.main()
         }
     }
 }
 
-/// `AgentTracker --dump` prints what the readers see, for checking without the UI.
+/// `Tidewatch --dump` prints what the readers see, for checking without the UI.
 enum Dump {
     static func run() {
         let done = DispatchSemaphore(value: 0)
@@ -49,7 +50,8 @@ enum Dump {
     }
 }
 
-struct AgentTrackerApp: App {
+struct TidewatchApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
 
     var body: some Scene {
@@ -97,5 +99,25 @@ enum MenuBarIcon {
         }
         image.isTemplate = false
         return image
+    }
+}
+
+/// Shows notifications even while the popover is open, and opens the agent's app when one is clicked.
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let raw = response.notification.request.content.userInfo["agent"] as? String, let agent = AgentKind(rawValue: raw) {
+            openApp(named: agent.appName)
+        }
+        completionHandler()
     }
 }

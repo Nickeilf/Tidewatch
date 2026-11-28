@@ -6,9 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - App icon and README logo (`make icon`).
+- "Needs you" notifications now say exactly what is being asked: the command and its description, the file to edit, or the question with its options. Clicking a notification opens the agent's app.
 
 ### Changed
-- Bundle identifier is now `app.agenttracker.AgentTracker`. macOS treats it as a new app, so it asks for notification permission again, and a per-app language set with `defaults write` needs to be set again.
+- **Renamed from AgentTracker to Tidewatch.** The bundle identifier is now `app.tidewatch.Tidewatch` and the optional status line cache moved to `~/.tidewatch/`. macOS treats the renamed app as a new app, so it asks for notification permission again, and a per-app language set with `defaults write` needs to be set again.
 - Shorter README with a table of contents.
 
 ## [0.2.0] - 2026-11-28

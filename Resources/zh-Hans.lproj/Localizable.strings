@@ -1,4 +1,4 @@
-/* Simplified Chinese. Keys are the English text; see Sources/AgentTracker/Localization.swift. */
+/* Simplified Chinese. Keys are the English text; see Sources/Tidewatch/Localization.swift. */
 
 /* Thread status */
 "Running" = "运行中";
@@ -19,7 +19,7 @@
 "Refresh now" = "立即刷新";
 "Notify when an agent is waiting for you" = "有 Agent 等你确认时通知";
 "Notify when a quota drops below 20%" = "额度低于 20% 时通知";
-"Quit AgentTracker" = "退出 AgentTracker";
+"Quit Tidewatch" = "退出 Tidewatch";
 
 /* Activity tab */
 "wk" = "周";
@@ -58,6 +58,14 @@
 
 /* Notifications */
 "%@ is waiting for you" = "%@ 等你确认";
+"%@ needs your approval" = "%@ 需要你批准";
+"%@ has a question" = "%@ 有问题要问你";
+"Run: %@" = "运行：%@";
+"Edit: %@" = "修改：%@";
+"Open: %@" = "打开：%@";
+"Has a question" = "有问题要问你";
+"Approve the plan" = "批准计划";
+"Approve the next step" = "批准下一步";
 "%1$@ %2$@ quota at %3$d%%" = "%1$@ %2$@额度剩 %3$d%%";
 
 /* Activity phrases */

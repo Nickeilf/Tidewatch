@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="AgentTracker logo" width="128">
+<img src="docs/images/logo.png" alt="Tidewatch logo" width="128">
 
-# AgentTracker
+# Tidewatch
 
 ### Your coding agents, at a glance.
 
@@ -17,7 +17,7 @@ See what each agent is working on, which one needs you, and how much 5-hour and 
 
 **English** · [简体中文](README.zh-CN.md)
 
-<img src="docs/images/screenshot.png" alt="AgentTracker: the Activity tab lists live threads per agent, the Quota tab shows 5-hour and weekly limits" width="920">
+<img src="docs/images/screenshot.png" alt="Tidewatch: the Activity tab lists live threads per agent, the Quota tab shows 5-hour and weekly limits" width="920">
 
 </div>
 
@@ -38,12 +38,12 @@ See what each agent is working on, which one needs you, and how much 5-hour and 
 
 Running three agents in parallel is great until you lose track of them. Is one stuck on a permission prompt? Did one finish ten minutes ago? Are you about to hit the 5-hour limit halfway through a refactor?
 
-AgentTracker answers all of that from the menu bar. It has no account, no server and no telemetry. It only reads what the agents already write on your Mac.
+Tidewatch answers all of that from the menu bar. It has no account, no server and no telemetry. It only reads what the agents already write on your Mac.
 
 ## ✨ Features
 
 - 🧵 **Live threads.** Every running conversation, one line each, with status, current step and elapsed time.
-- 🟡 **"Needs you" alerts.** Threads waiting on a permission prompt are highlighted, and you get a notification.
+- 🟡 **"Needs you" alerts.** Notifications that say exactly what's being asked, such as *"Claude Code needs your approval: Run `npm test`"* or the agent's question. Click one to jump to the agent.
 - 📊 **5-hour and weekly quotas** for all three agents in one table.
 - ⏱️ **A pace marker** shows whether you'll run out before the reset.
 - 📍 **A menu bar icon that means something.** One bar per agent, height = active threads.
@@ -66,11 +66,11 @@ You don't need all three. Agents that aren't installed are simply skipped.
 
 ### Download
 
-1. Get `AgentTracker-<version>.zip` from [**Releases**](../../releases/latest) and move `AgentTracker.app` to `/Applications`.
+1. Get `Tidewatch-<version>.zip` from [**Releases**](../../releases/latest) and move `Tidewatch.app` to `/Applications`.
 2. The app isn't notarized yet, so clear the download flag once:
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/AgentTracker.app
+   xattr -dr com.apple.quarantine /Applications/Tidewatch.app
    ```
 
 3. Open it. The icon appears in your menu bar.
@@ -80,16 +80,16 @@ You don't need all three. Agents that aren't installed are simply skipped.
 Building needs Xcode 15.3+ or the Swift 5.10+ toolchain.
 
 ```bash
-git clone https://github.com/Nickeilf/AgentTracker.git && cd AgentTracker
-make install    # builds and copies AgentTracker.app to ~/Applications
+git clone https://github.com/Nickeilf/Tidewatch.git && cd Tidewatch
+make install    # builds and copies Tidewatch.app to ~/Applications
 ```
 
 > [!TIP]
-> To start it at login, open **System Settings → General → Login Items** and add AgentTracker under *Open at Login*.
+> To start it at login, open **System Settings → General → Login Items** and add Tidewatch under *Open at Login*.
 
 ## 🔌 Connect your agents
 
-AgentTracker doesn't ask for keys or passwords, and it never reads stored credentials. Live threads come straight from each agent's local files. **For quota, the agent's own CLI must be installed and signed in:**
+Tidewatch doesn't ask for keys or passwords, and it never reads stored credentials. Live threads come straight from each agent's local files. **For quota, the agent's own CLI must be installed and signed in:**
 
 | Agent | Install and sign in | Quick check |
 |---|---|---|
@@ -97,14 +97,14 @@ AgentTracker doesn't ask for keys or passwords, and it never reads stored creden
 | Codex | `codex`, then `codex login` with ChatGPT | `codex login status` |
 | Antigravity | `agy` ([install](https://antigravity.google)) | `agy -p /usage` |
 
-Then confirm what AgentTracker sees:
+Then confirm what Tidewatch sees:
 
 ```bash
 make dump      # prints detected threads and quotas, no UI
 ```
 
 > [!IMPORTANT]
-> Apps opened from Finder don't use your shell's `PATH`. AgentTracker looks for the CLIs in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.npm-global/bin`, `~/.bun/bin` and `/usr/bin`. If yours lives elsewhere (for example under nvm), link it:
+> Apps opened from Finder don't use your shell's `PATH`. Tidewatch looks for the CLIs in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.npm-global/bin`, `~/.bun/bin` and `/usr/bin`. If yours lives elsewhere (for example under nvm), link it:
 >
 > ```bash
 > ln -s "$(command -v claude)" ~/.local/bin/claude
@@ -130,18 +130,18 @@ These are undocumented local formats, so any agent update can change them. Parse
 
 <br>
 
-If you use Claude Code in a terminal, it can pass its rate limits to AgentTracker on every status line refresh. Add this to `~/.claude/settings.json`:
+If you use Claude Code in a terminal, it can pass its rate limits to Tidewatch on every status line refresh. Add this to `~/.claude/settings.json`:
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "/path/to/AgentTracker/scripts/claude-statusline.sh"
+    "command": "/path/to/Tidewatch/scripts/claude-statusline.sh"
   }
 }
 ```
 
-The script saves the limits to `~/.agenttracker/claude-usage.json`, which the app prefers while it is less than 10 minutes old. It also prints a status line like `Opus · 5h 81% left · wk 89% left`.
+The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app prefers while it is less than 10 minutes old. It also prints a status line like `Opus · 5h 81% left · wk 89% left`.
 
 </details>
 
@@ -163,15 +163,15 @@ The script saves the limits to `~/.agenttracker/claude-usage.json`, which the ap
 
 **⚙️ menu.** Refresh, toggle each notification type, or quit. Threads refresh every 5 s and quotas every 2 min.
 
-**🌏 Language.** AgentTracker follows macOS. To pick a language for this app only:
+**🌏 Language.** Tidewatch follows macOS. To pick a language for this app only:
 
 ```bash
-defaults write app.agenttracker.AgentTracker AppleLanguages -array zh-Hans   # or en
+defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # or en
 ```
 
 ## 🔒 Privacy
 
-- 🏠 **Local only.** It reads files in your home folder and runs the agents' own CLIs. AgentTracker itself makes no network requests.
+- 🏠 **Local only.** It reads files in your home folder and runs the agents' own CLIs. Tidewatch itself makes no network requests.
 - 🔑 **No credentials.** Tokens, the Keychain and API keys are never touched.
 - 📵 **No telemetry.** Nothing is collected.
 - 👀 **Read-only.** It never writes to an agent's files.
@@ -181,7 +181,7 @@ defaults write app.agenttracker.AgentTracker AppleLanguages -array zh-Hans   # o
 <details>
 <summary><b>"… command not found" in a quota cell</b></summary>
 
-The CLI isn't in one of the folders AgentTracker searches. Symlink it into `~/.local/bin` (see [Connect your agents](#-connect-your-agents)).
+The CLI isn't in one of the folders Tidewatch searches. Symlink it into `~/.local/bin` (see [Connect your agents](#-connect-your-agents)).
 </details>
 
 <details>
@@ -228,9 +228,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the project layout, how to add an age
 
 ## 📄 License
 
-[MIT](LICENSE). AgentTracker is an independent project. It is not affiliated with Anthropic, OpenAI or Google.
+[MIT](LICENSE). Tidewatch is an independent project. It is not affiliated with Anthropic, OpenAI or Google.
 
 <div align="center">
 <br>
-<sub>If AgentTracker saves you a context switch, a ⭐ helps others find it.</sub>
+<sub>If Tidewatch saves you a context switch, a ⭐ helps others find it.</sub>
 </div>

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `AgentTracker --snapshot <dir> [--lang zh-Hans]` renders the popover with built-in sample data to PNG files.
+/// `Tidewatch --snapshot <dir> [--lang zh-Hans]` renders the popover with built-in sample data to PNG files.
 /// Used for the README screenshots, so they never contain anyone's real sessions.
 enum Snapshot {
     @MainActor

@@ -1,5 +1,5 @@
 import XCTest
-@testable import AgentTracker
+@testable import Tidewatch
 
 final class ClaudeUsageTests: XCTestCase {
     func testParsesSessionAndWeeklyLines() {
@@ -68,6 +68,38 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(ClaudeThreads.describeTool("Bash", ["command": "make", "description": "Build the app"], cwd: nil), "Build the app")
         XCTAssertEqual(ClaudeThreads.describeTool("Edit", ["file_path": "/x/y/Views.swift"], cwd: nil), "Edit Views.swift")
         XCTAssertNil(ClaudeThreads.describeTool("mcp__ccd_turn__wrap_up", [:], cwd: nil), "bookkeeping tools are skipped")
+    }
+}
+
+final class InputRequestTests: XCTestCase {
+    func testBashRequestShowsCommandAndDescription() {
+        let r = ClaudeThreads.describeRequest("Bash", ["command": "npm test -- --ci", "description": "Run the CI suite"], cwd: nil)
+        XCTAssertEqual(r.kind, .approval)
+        XCTAssertEqual(r.summary, "Run: npm test -- --ci")
+        XCTAssertEqual(r.detail, "Run the CI suite")
+    }
+
+    func testQuestionRequestShowsQuestionAndOptions() {
+        let input: [String: Any] = ["questions": [["question": "Which database?", "options": [["label": "Postgres"], ["label": "SQLite"]]]]]
+        let r = ClaudeThreads.describeRequest("AskUserQuestion", input, cwd: nil)
+        XCTAssertEqual(r.kind, .question)
+        XCTAssertEqual(r.summary, "Which database?")
+        XCTAssertEqual(r.detail, "Postgres / SQLite")
+    }
+
+    func testPendingToolIsTheOneWithoutAResult() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let path = dir.appendingPathComponent("t.jsonl").path
+        let lines = [
+            #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"/x/a.swift"}}]}}"#,
+            #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}}"#,
+            #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b","name":"Bash","input":{"command":"rm -rf build","description":"Clean build output"}}]}}"#,
+        ]
+        try lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        let parsed = ClaudeThreads.parse(path, cwd: nil)
+        XCTAssertEqual(parsed.pending?.summary, "Run: rm -rf build")
+        XCTAssertEqual(parsed.pending?.detail, "Clean build output")
     }
 }
 

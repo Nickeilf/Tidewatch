@@ -1,15 +1,15 @@
 #!/bin/bash
-# Optional Claude Code status line for AgentTracker.
+# Optional Claude Code status line for Tidewatch.
 # Claude Code passes session JSON on stdin, including rate_limits.five_hour / seven_day.
-# This saves that JSON for AgentTracker and prints a short status line.
+# This saves that JSON for Tidewatch and prints a short status line.
 #
 # Enable it in ~/.claude/settings.json:
-#   "statusLine": { "type": "command", "command": "/path/to/AgentTracker/scripts/claude-statusline.sh" }
+#   "statusLine": { "type": "command", "command": "/path/to/Tidewatch/scripts/claude-statusline.sh" }
 input=$(cat)
-mkdir -p "$HOME/.agenttracker"
+mkdir -p "$HOME/.tidewatch"
 if printf '%s' "$input" | /usr/bin/grep -q '"rate_limits"'; then
-  printf '%s' "$input" > "$HOME/.agenttracker/claude-usage.json.tmp" &&
-    mv "$HOME/.agenttracker/claude-usage.json.tmp" "$HOME/.agenttracker/claude-usage.json"
+  printf '%s' "$input" > "$HOME/.tidewatch/claude-usage.json.tmp" &&
+    mv "$HOME/.tidewatch/claude-usage.json.tmp" "$HOME/.tidewatch/claude-usage.json"
 fi
 printf '%s' "$input" | /usr/bin/python3 -I -c '
 import json, sys

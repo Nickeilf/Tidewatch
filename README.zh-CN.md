@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="AgentTracker 图标" width="128">
+<img src="docs/images/logo.png" alt="Tidewatch 图标" width="128">
 
-# AgentTracker
+# Tidewatch
 
 ### 你的编程 Agent，一眼看全。
 
@@ -17,7 +17,7 @@
 
 [English](README.md) · **简体中文**
 
-<img src="docs/images/zh/screenshot.png" alt="AgentTracker：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="920">
+<img src="docs/images/zh/screenshot.png" alt="Tidewatch：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="920">
 
 </div>
 
@@ -38,12 +38,12 @@
 
 三个 Agent 同时干活很爽，直到你忘了谁在干什么：有没有哪个卡在权限确认上？哪个十分钟前就做完了？重构做到一半会不会撞上 5 小时额度？
 
-AgentTracker 在菜单栏里回答这些问题。它不用注册账号，没有服务器，也不收集数据，只读取各家 Agent 本来就写在你 Mac 上的东西。
+Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服务器，也不收集数据，只读取各家 Agent 本来就写在你 Mac 上的东西。
 
 ## ✨ 功能
 
 - 🧵 **实时线程**：每个进行中的对话一行，显示状态、当前步骤和已用时间。
-- 🟡 **等你处理时提醒**：卡在权限确认上的线程会高亮，并发系统通知。
+- 🟡 **等你处理时提醒**：通知里直接写明要你做什么，比如「Claude Code 需要你批准：运行 `npm test`」，或者 Agent 问你的问题。点通知直接跳到对应 App。
 - 📊 **5 小时和每周额度**：三家放在一张表里。
 - ⏱️ **匀速线**：一眼看出会不会在重置前用完。
 - 📍 **有信息量的菜单栏图标**：每个 Agent 一根竖条，高度就是它正在跑的线程数。
@@ -66,11 +66,11 @@ AgentTracker 在菜单栏里回答这些问题。它不用注册账号，没有�
 
 ### 下载
 
-1. 从 [**Releases**](../../releases/latest) 下载 `AgentTracker-<版本>.zip`，把 `AgentTracker.app` 放进「应用程序」。
+1. 从 [**Releases**](../../releases/latest) 下载 `Tidewatch-<版本>.zip`，把 `Tidewatch.app` 放进「应用程序」。
 2. App 还没经过苹果公证，第一次需要清除下载标记：
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/AgentTracker.app
+   xattr -dr com.apple.quarantine /Applications/Tidewatch.app
    ```
 
 3. 打开它，图标会出现在菜单栏里。
@@ -80,16 +80,16 @@ AgentTracker 在菜单栏里回答这些问题。它不用注册账号，没有�
 需要 Xcode 15.3+ 或 Swift 5.10+ 工具链。
 
 ```bash
-git clone https://github.com/Nickeilf/AgentTracker.git && cd AgentTracker
+git clone https://github.com/Nickeilf/Tidewatch.git && cd Tidewatch
 make install    # 构建并复制到 ~/Applications
 ```
 
 > [!TIP]
-> 想开机自动启动：打开「系统设置 → 通用 → 登录项」，在「登录时打开」里添加 AgentTracker。
+> 想开机自动启动：打开「系统设置 → 通用 → 登录项」，在「登录时打开」里添加 Tidewatch。
 
 ## 🔌 连接你的 Agent
 
-AgentTracker 不要 Key 也不要密码，也不读各家保存的登录凭证。实时线程直接读各家的本地文件；**额度则需要对应的命令行工具已安装并登录**：
+Tidewatch 不要 Key 也不要密码，也不读各家保存的登录凭证。实时线程直接读各家的本地文件；**额度则需要对应的命令行工具已安装并登录**：
 
 | Agent | 安装并登录 | 检查命令 |
 |---|---|---|
@@ -97,14 +97,14 @@ AgentTracker 不要 Key 也不要密码，也不读各家保存的登录凭证�
 | Codex | `codex`，然后 `codex login` 用 ChatGPT 登录 | `codex login status` |
 | Antigravity | `agy`（[安装](https://antigravity.google)） | `agy -p /usage` |
 
-然后看看 AgentTracker 实际读到了什么：
+然后看看 Tidewatch 实际读到了什么：
 
 ```bash
 make dump      # 不开界面，直接打印读到的线程和额度
 ```
 
 > [!IMPORTANT]
-> 从 Finder 打开的 App 拿不到终端里的 `PATH`。AgentTracker 会在 `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`、`~/.npm-global/bin`、`~/.bun/bin`、`/usr/bin` 里找这些命令。如果你的装在别处（比如 nvm），建个软链接：
+> 从 Finder 打开的 App 拿不到终端里的 `PATH`。Tidewatch 会在 `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`、`~/.npm-global/bin`、`~/.bun/bin`、`/usr/bin` 里找这些命令。如果你的装在别处（比如 nvm），建个软链接：
 >
 > ```bash
 > ln -s "$(command -v claude)" ~/.local/bin/claude
@@ -130,18 +130,18 @@ make dump      # 不开界面，直接打印读到的线程和额度
 
 <br>
 
-如果你在终端里用 Claude Code，可以让它每次刷新状态栏时把额度交给 AgentTracker。在 `~/.claude/settings.json` 里加上：
+如果你在终端里用 Claude Code，可以让它每次刷新状态栏时把额度交给 Tidewatch。在 `~/.claude/settings.json` 里加上：
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "/path/to/AgentTracker/scripts/claude-statusline.sh"
+    "command": "/path/to/Tidewatch/scripts/claude-statusline.sh"
   }
 }
 ```
 
-脚本会把额度存到 `~/.agenttracker/claude-usage.json`，这个文件不超过 10 分钟时，App 会优先使用它。脚本同时会输出一行状态，比如 `Opus · 5h 81% left · wk 89% left`。
+脚本会把额度存到 `~/.tidewatch/claude-usage.json`，这个文件不超过 10 分钟时，App 会优先使用它。脚本同时会输出一行状态，比如 `Opus · 5h 81% left · wk 89% left`。
 
 </details>
 
@@ -163,15 +163,15 @@ make dump      # 不开界面，直接打印读到的线程和额度
 
 **⚙️ 菜单**：立即刷新、分别开关两种通知、退出。线程每 5 秒刷新，额度每 2 分钟刷新。
 
-**🌏 界面语言**：默认跟随 macOS。想单独给 AgentTracker 指定语言：
+**🌏 界面语言**：默认跟随 macOS。想单独给 Tidewatch 指定语言：
 
 ```bash
-defaults write app.agenttracker.AgentTracker AppleLanguages -array zh-Hans   # 或 en
+defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 ```
 
 ## 🔒 隐私
 
-- 🏠 **只在本地**：只读你用户目录下的文件，只运行各家自己的命令行工具。AgentTracker 本身不发任何网络请求。
+- 🏠 **只在本地**：只读你用户目录下的文件，只运行各家自己的命令行工具。Tidewatch 本身不发任何网络请求。
 - 🔑 **不碰凭证**：不读 token，不读钥匙串，不读 API Key。
 - 📵 **不收集数据**：没有任何统计或上报。
 - 👀 **只读**：从不改动各家 Agent 的文件。
@@ -181,7 +181,7 @@ defaults write app.agenttracker.AgentTracker AppleLanguages -array zh-Hans   # �
 <details>
 <summary><b>额度格显示「没找到 … 命令」</b></summary>
 
-对应的命令行工具不在 AgentTracker 查找的目录里，建个软链接到 `~/.local/bin`，见[连接你的 Agent](#-连接你的-agent)。
+对应的命令行工具不在 Tidewatch 查找的目录里，建个软链接到 `~/.local/bin`，见[连接你的 Agent](#-连接你的-agent)。
 </details>
 
 <details>
@@ -228,9 +228,9 @@ make snapshot   # 用示例数据重新生成截图
 
 ## 📄 许可证
 
-[MIT](LICENSE)。AgentTracker 是独立项目，与 Anthropic、OpenAI、Google 没有任何关联。
+[MIT](LICENSE)。Tidewatch 是独立项目，与 Anthropic、OpenAI、Google 没有任何关联。
 
 <div align="center">
 <br>
-<sub>如果 AgentTracker 帮你少切了几次窗口，点个 ⭐ 让更多人看到它。</sub>
+<sub>如果 Tidewatch 帮你少切了几次窗口，点个 ⭐ 让更多人看到它。</sub>
 </div>

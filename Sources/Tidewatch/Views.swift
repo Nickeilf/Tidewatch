@@ -98,7 +98,7 @@ struct Header: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("AgentTracker").font(.system(size: 14, weight: .bold))
+            Text("Tidewatch").font(.system(size: 14, weight: .bold))
             summary.font(.system(size: 12)).lineLimit(1)
             Spacer(minLength: 8)
             HStack(spacing: 2) {
@@ -166,7 +166,7 @@ struct SettingsMenu: View {
             Toggle(L.t("Notify when an agent is waiting for you"), isOn: $store.notifyWaiting)
             Toggle(L.t("Notify when a quota drops below 20%"), isOn: $store.notifyLowQuota)
             Divider()
-            Button(L.t("Quit AgentTracker")) { NSApp.terminate(nil) }
+            Button(L.t("Quit Tidewatch")) { NSApp.terminate(nil) }
         } label: {
             icon
         }
@@ -333,7 +333,7 @@ struct ThreadRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { openAgentApp(thread) }
-        .help([thread.title, thread.activity, thread.cwd].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"))
+        .help([thread.title, thread.request?.summary ?? thread.activity, thread.request?.detail, thread.cwd].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     private var rowBackground: Color {
@@ -347,10 +347,12 @@ struct ThreadRow: View {
     }
 }
 
-func openAgentApp(_ thread: AgentThread) {
+func openAgentApp(_ thread: AgentThread) { openApp(named: thread.agent.appName) }
+
+func openApp(named name: String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    p.arguments = ["-a", thread.agent.appName]
+    p.arguments = ["-a", name]
     try? p.run()
 }
 

@@ -1,5 +1,8 @@
 import Foundation
+import OSLog
 import UserNotifications
+
+let log = Logger(subsystem: "app.tidewatch.Tidewatch", category: "app")
 
 @MainActor
 final class Store: ObservableObject {
@@ -18,6 +21,7 @@ final class Store: ObservableObject {
     private var timers: [Timer] = []
     private var notifiedLow = Set<String>()
     private var knownWaiting = Set<String>()
+    private var waitingSince: [String: Date] = [:]
     private let canNotify = Bundle.main.bundleIdentifier != nil
 
     /// Fixed sample data and no refreshing, for README screenshots.
@@ -29,7 +33,9 @@ final class Store: ObservableObject {
 
     init() {
         if canNotify {
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
+                log.notice("Notification permission granted=\(granted, privacy: .public) error=\(String(describing: error), privacy: .public)")
+            }
         }
         refreshThreads()
         Task { await refreshQuotas() }
@@ -99,13 +105,32 @@ final class Store: ObservableObject {
 
     // MARK: Notifications
 
+    /// Notifies once per wait. If the log doesn't say what is being asked yet, waits up to ~10 s for it
+    /// so the notification can name the exact command, file or question.
     private func notifyNewWaiting(_ new: [AgentThread]) {
-        let waiting = Set(new.filter { $0.status == .waiting }.map(\.id))
-        defer { knownWaiting = waiting }
-        guard notifyWaiting, threadsUpdatedAt != nil else { return }
-        for t in new where t.status == .waiting && !knownWaiting.contains(t.id) {
-            post(id: "wait-" + t.id, title: L.f("%@ is waiting for you", t.agent.name), body: "\(t.title) · \(t.activity)")
+        let waitingNow = new.filter { $0.status == .waiting }
+        waitingSince = waitingSince.filter { id, _ in waitingNow.contains { $0.id == id } }
+        knownWaiting = knownWaiting.filter { id in waitingNow.contains { $0.id == id } }
+        guard notifyWaiting, threadsUpdatedAt != nil else {
+            knownWaiting.formUnion(waitingNow.map(\.id)); return
         }
+        for t in waitingNow where !knownWaiting.contains(t.id) {
+            let first = waitingSince[t.id] ?? Date()
+            waitingSince[t.id] = first
+            guard t.request != nil || Date().timeIntervalSince(first) > 10 else { continue }
+            knownWaiting.insert(t.id)
+            postWaiting(t)
+        }
+    }
+
+    func postWaiting(_ t: AgentThread) {
+        log.notice("Waiting detected: \(t.agent.name, privacy: .public) \(t.id, privacy: .public)")
+        let title = t.request?.kind == .question
+            ? L.f("%@ has a question", t.agent.name)
+            : L.f("%@ needs your approval", t.agent.name)
+        let body = [t.request?.summary ?? t.activity, t.request?.detail].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: "\n")
+        post(id: "wait-\(t.id)-\(Int(Date().timeIntervalSince1970))", title: title, subtitle: t.title, body: body, agent: t.agent)
     }
 
     private func notifyLow() {
@@ -128,11 +153,20 @@ final class Store: ObservableObject {
         }
     }
 
-    private func post(id: String, title: String, body: String) {
+    private func post(id: String, title: String, subtitle: String = "", body: String, agent: AgentKind? = nil) {
         guard canNotify else { return }
         let content = UNMutableNotificationContent()
         content.title = title
+        content.subtitle = subtitle
         content.body = body
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        content.sound = .default
+        if let agent { content.userInfo = ["agent": agent.rawValue] }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
+            if let error {
+                log.error("Notification failed: \(error.localizedDescription, privacy: .public)")
+            } else {
+                log.notice("Notification posted: \(title, privacy: .public) | \(subtitle, privacy: .public) | \(body, privacy: .public)")
+            }
+        }
     }
 }

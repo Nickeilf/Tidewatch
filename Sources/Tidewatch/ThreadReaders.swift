@@ -97,6 +97,8 @@ enum ClaudeThreads {
         var running = Activity()
         var waitingAction: String?
         var finalText: String?
+        /// The newest tool call that has no result yet: what Claude Code is waiting on.
+        var pending: InputRequest?
     }
 
     private static let cache = ParseCache<Parsed>()
@@ -130,16 +132,19 @@ enum ClaudeThreads {
                 ?? cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Claude Code"
 
             var activity = ""
+            var request: InputRequest?
             if let path = transcriptPath(sessionId: sessionId, cwd: cwd) {
                 let p = cache.value(for: path) { parse(path, cwd: cwd) }
                 switch status {
                 case .running: activity = p.running.line
-                case .waiting: activity = L.f("Wants to: %@", p.waitingAction ?? p.running.action ?? L.t("continue"))
+                case .waiting:
+                    request = p.pending
+                    activity = p.pending?.summary ?? L.f("Wants to: %@", p.waitingAction ?? p.running.action ?? L.t("continue"))
                 case .done: activity = p.finalText ?? p.running.line
                 }
             }
-            result.append(AgentThread(id: "cc-" + sessionId, agent: .claude, title: title,
-                                      activity: activity, status: status, since: changed, cwd: cwd))
+            result.append(AgentThread(id: "cc-" + sessionId, agent: .claude, title: title, activity: activity,
+                                      status: status, since: changed, cwd: cwd, request: request))
         }
         return result
     }
@@ -158,6 +163,7 @@ enum ClaudeThreads {
     static func parse(_ path: String, cwd: String?) -> Parsed {
         var plan = Activity.Plan()
         var narrative: String?, action: String?, lastTool: String?, finalText: String?
+        var pending: [(id: String, name: String, input: [String: Any])] = []
 
         for line in FileTail.lines(path, bytes: 768 * 1024) {
             guard let obj = FileTail.json(line), obj["isSidechain"] as? Bool != true,
@@ -169,8 +175,11 @@ enum ClaudeThreads {
                 let isPrompt = message["content"] is String
                     || ((message["content"] as? [[String: Any]])?.contains { $0["type"] as? String == "text" } ?? false)
                 if isPrompt, obj["isMeta"] as? Bool != true {
-                    narrative = nil; action = nil; finalText = nil
+                    narrative = nil; action = nil; finalText = nil; pending.removeAll()
                 }
+                let answered = (message["content"] as? [[String: Any]])?
+                    .compactMap { $0["type"] as? String == "tool_result" ? $0["tool_use_id"] as? String : nil } ?? []
+                pending.removeAll { answered.contains($0.id) }
                 continue
             }
             guard type == "assistant", let content = message["content"] as? [[String: Any]] else { continue }
@@ -181,6 +190,7 @@ enum ClaudeThreads {
                 case "tool_use":
                     let name = block["name"] as? String ?? ""
                     let input = block["input"] as? [String: Any] ?? [:]
+                    if let id = block["id"] as? String { pending.append((id, name, input)) }
                     if updatePlan(&plan, name: name, input: input) { continue }
                     if let a = describeTool(name, input, cwd: cwd) { action = a; lastTool = a }
                 default: break
@@ -189,7 +199,33 @@ enum ClaudeThreads {
         }
         var running = Activity(step: plan.current, narrative: narrative, action: action)
         if running.step == nil && running.narrative == nil && running.action == nil { running.action = lastTool }
-        return Parsed(running: running, waitingAction: lastTool, finalText: finalText)
+        let request = pending.last.map { describeRequest($0.name, $0.input, cwd: cwd) }
+        return Parsed(running: running, waitingAction: lastTool, finalText: finalText, pending: request)
+    }
+
+    /// Phrases a tool call that is waiting for the user as a request: what exactly would run or change.
+    static func describeRequest(_ name: String, _ input: [String: Any], cwd: String?) -> InputRequest {
+        func str(_ k: String) -> String? { (input[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        switch name {
+        case "Bash":
+            return InputRequest(kind: .approval, summary: L.f("Run: %@", Fmt.oneLine(str("command") ?? "", max: 160)),
+                                detail: str("description"))
+        case "Edit", "MultiEdit", "Write", "NotebookEdit":
+            return InputRequest(kind: .approval, summary: L.f("Edit: %@", Fmt.path(str("file_path") ?? "", cwd: cwd)))
+        case "WebFetch":
+            return InputRequest(kind: .approval, summary: L.f("Open: %@", str("url") ?? ""))
+        case "AskUserQuestion":
+            let q = (input["questions"] as? [[String: Any]])?.first
+            let options = (q?["options"] as? [[String: Any]])?.compactMap { $0["label"] as? String } ?? []
+            return InputRequest(kind: .question, summary: (q?["question"] as? String).map { Fmt.oneLine($0, max: 160) } ?? L.t("Has a question"),
+                                detail: options.isEmpty ? nil : options.joined(separator: " / "))
+        case "ExitPlanMode":
+            return InputRequest(kind: .approval, summary: L.t("Approve the plan"),
+                                detail: str("plan").map { Fmt.oneLine($0, max: 160) })
+        default:
+            let what = describeTool(name, input, cwd: cwd) ?? L.f("Call %@", name.split(separator: "__").last.map(String.init) ?? name)
+            return InputRequest(kind: .approval, summary: what)
+        }
     }
 
     /// Applies TodoWrite and the desktop app's update_plan / wrap_up to the plan. Returns true if handled.
@@ -294,7 +330,7 @@ enum CodexThreads {
               let id = (meta["id"] ?? meta["session_id"]) as? String else { return nil }
         let cwd = meta["cwd"] as? String
 
-        var started: Date?, finished: Date?, waitingSince: Date?
+        var started: Date?, finished: Date?, waitingSince: Date?, request: InputRequest?
         var plan = Activity.Plan()
         var narrative: String?, action: String?, lastMessage = "", firstUser = ""
         for line in FileTail.lines(path, bytes: 512 * 1024) {
@@ -309,6 +345,7 @@ enum CodexThreads {
                 if let m = p["last_agent_message"] as? String, !m.isEmpty { lastMessage = Fmt.oneLine(m) }
             case ("event_msg", let k) where k.contains("approval_request"):
                 waitingSince = ts
+                request = codexRequest(p, cwd: cwd)
             case ("event_msg", "item_completed"):
                 if let item = p["item"] as? [String: Any], item["type"] as? String == "AgentMessage", finished == nil {
                     let text = (item["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined() ?? ""
@@ -322,7 +359,7 @@ enum CodexThreads {
                 } else if let a = describeCall(p, cwd: cwd) {
                     action = a
                 }
-                waitingSince = nil
+                waitingSince = nil; request = nil
             case ("response_item", "message"):
                 let text = ((p["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()) ?? ""
                 if p["role"] as? String == "user", firstUser.isEmpty, !text.hasPrefix("<") { firstUser = Fmt.oneLine(text, max: 40) }
@@ -338,13 +375,30 @@ enum CodexThreads {
         } else if let started {
             status = waitingSince != nil ? .waiting : .running
             since = started
-            activity = status == .waiting ? L.f("Waiting for approval: %@", action ?? "") : current.line
+            activity = status == .waiting ? (request?.summary ?? L.f("Waiting for approval: %@", action ?? "")) : current.line
         } else {
             return nil
         }
         let title = names[id] ?? (firstUser.isEmpty ? (cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Codex") : firstUser)
         return AgentThread(id: "cx-" + id, agent: .codex, title: title, activity: activity,
-                           status: status, since: since, cwd: cwd)
+                           status: status, since: since, cwd: cwd, request: status == .waiting ? request : nil)
+    }
+
+    /// Codex approval events carry the command (exec) or the files to change (patch), plus an optional reason.
+    private static func codexRequest(_ p: [String: Any], cwd: String?) -> InputRequest {
+        let reason = (p["reason"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        if let parts = p["command"] as? [String] {
+            let cmd = parts.count >= 3 && parts[1] == "-lc" ? parts[2] : parts.joined(separator: " ")
+            return InputRequest(kind: .approval, summary: L.f("Run: %@", Fmt.oneLine(cmd, max: 160)), detail: reason)
+        }
+        if let cmd = p["command"] as? String {
+            return InputRequest(kind: .approval, summary: L.f("Run: %@", Fmt.oneLine(cmd, max: 160)), detail: reason)
+        }
+        if let changes = p["changes"] as? [String: Any], !changes.isEmpty {
+            let files = changes.keys.sorted().map { URL(fileURLWithPath: $0).lastPathComponent }
+            return InputRequest(kind: .approval, summary: L.f("Edit: %@", files.prefix(3).joined(separator: ", ")), detail: reason)
+        }
+        return InputRequest(kind: .approval, summary: reason ?? L.t("Approve the next step"))
     }
 
     private static func describeCall(_ p: [String: Any], cwd: String?) -> String? {

@@ -1,11 +1,11 @@
 import Foundation
 
 /// Claude Code quota, from two sources in order:
-/// 1. `~/.agenttracker/claude-usage.json`, written by the optional status line script (scripts/claude-statusline.sh)
+/// 1. `~/.tidewatch/claude-usage.json`, written by the optional status line script (scripts/claude-statusline.sh)
 ///    whenever Claude Code runs in a terminal. Used when it is less than 10 minutes old.
 /// 2. `claude -p /usage`, the same report the /usage command shows. It runs locally and uses no tokens.
 enum ClaudeQuota {
-    static let cachePath = Paths.home + "/.agenttracker/claude-usage.json"
+    static let cachePath = Paths.home + "/.tidewatch/claude-usage.json"
 
     static func fetch() async -> AgentQuota {
         if let cached = fromStatusLineCache() { return cached }

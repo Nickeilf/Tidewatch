@@ -35,6 +35,6 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "AgentTracker 0.1.0 · macOS 15.2 · claude 2.1.330 · codex 0.163.0"
+      placeholder: "Tidewatch 0.1.0 · macOS 15.2 · claude 2.1.330 · codex 0.163.0"
     validations:
       required: true

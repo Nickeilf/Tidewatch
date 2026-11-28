@@ -1,4 +1,4 @@
-# Contributing to AgentTracker
+# Contributing to Tidewatch
 
 Thanks for helping. This project depends on undocumented local formats from three fast-moving agents, so reports from real use are as valuable as code.
 

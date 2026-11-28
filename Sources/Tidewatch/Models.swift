@@ -61,6 +61,16 @@ enum ThreadStatus: Int, Comparable {
     }
 }
 
+/// What a waiting agent needs from you, for notifications and the row tooltip.
+struct InputRequest: Equatable {
+    enum Kind { case approval, question }
+    var kind: Kind
+    /// One line: the command, file or question, e.g. "Run: npm test -- --ci".
+    var summary: String
+    /// Extra context: the agent's own description of the command, or the answer options.
+    var detail: String?
+}
+
 struct AgentThread: Identifiable, Equatable {
     let id: String
     let agent: AgentKind
@@ -70,6 +80,8 @@ struct AgentThread: Identifiable, Equatable {
     /// For running/waiting: when the current turn started. For done: when it finished.
     var since: Date
     var cwd: String?
+    /// Set while status is .waiting and the log says what is being asked.
+    var request: InputRequest? = nil
 }
 
 struct QuotaWindow: Equatable {
