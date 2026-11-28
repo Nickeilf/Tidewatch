@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-28
+
 ### Changed
 - Quota tab: a limit group you haven't used in this period is hidden, so Antigravity normally shows one Gemini row with no subtitle, like the other agents. Once both groups are in use, each row gets a short tag (Gemini, Claude · GPT) beside the bars.
 
@@ -157,7 +159,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.13.0...HEAD
+[Unreleased]: ../../compare/v0.14.0...HEAD
+[0.14.0]: ../../compare/v0.13.0...v0.14.0
 [0.13.0]: ../../compare/v0.12.1...v0.13.0
 [0.12.1]: ../../compare/v0.12.0...v0.12.1
 [0.12.0]: ../../compare/v0.11.0...v0.12.0
