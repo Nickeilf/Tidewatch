@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Agent colours now match their logos: Claude's orange, Codex's monochrome and Antigravity's blue. This applies to the Stats bars, the fallback boxes and the app icon.
+- The menu bar bars are drawn in each agent's colour. Codex follows the menu bar's text colour, so it stays visible in light and dark mode. Agents with nothing running stay grey.
+
 ## [0.6.0] - 2026-11-28
 
 ### Changed

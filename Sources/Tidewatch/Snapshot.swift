@@ -26,6 +26,36 @@ enum Snapshot {
               store: store, to: outputDir + "/quota.png")
         write(framed(PopoverView(initialTab: .stats)).padding(32).background(Color(hex: 0x0F1115)),
               store: store, to: outputDir + "/stats.png")
+        menuBar(to: outputDir + "/menubar.png")
+    }
+
+    /// The menu bar icon in its states, on a light and a dark menu bar, for the README.
+    @MainActor
+    static func menuBar(to path: String) {
+        let states: [([Int], Int, Bool)] = [([0, 0, 0], 0, false), ([2, 1, 1], 4, false), ([2, 1, 2], 5, true)]
+        let cellW: CGFloat = 70, rowH: CGFloat = 28, scale: CGFloat = 4
+        let size = NSSize(width: cellW * CGFloat(states.count), height: rowH * 2)
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        for (row, appearance) in [NSAppearance(named: .aqua)!, NSAppearance(named: .darkAqua)!].enumerated() {
+            appearance.performAsCurrentDrawingAppearance {
+                let y = size.height - rowH * CGFloat(row + 1)
+                (row == 0 ? NSColor(white: 0.93, alpha: 1) : NSColor(srgbRed: 0.14, green: 0.15, blue: 0.17, alpha: 1)).setFill()
+                NSRect(x: 0, y: y, width: size.width, height: rowH).fill()
+                for (i, s) in states.enumerated() {
+                    let img = MenuBarIcon.image(heights: s.0, count: s.1, waiting: s.2)
+                    img.draw(in: NSRect(x: CGFloat(i) * cellW + (cellW - img.size.width) / 2, y: y + (rowH - 16) / 2,
+                                        width: img.size.width, height: 16))
+                }
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        print("Wrote \(path)")
     }
 
     /// The app icon / README logo at 1024 × 1024: three bars in the agents' colours on the popover surface,

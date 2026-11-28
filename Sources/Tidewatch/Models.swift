@@ -24,9 +24,20 @@ enum AgentKind: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .claude: return Color(hex: 0xE8956B)
-        case .codex: return Color(hex: 0x86A8FF)
-        case .antigravity: return Color(hex: 0x6FD3A8)
+        // Taken from each app's icon: Claude's orange, ChatGPT/Codex's monochrome, Antigravity's blue.
+        case .claude: return Color(hex: 0xE8744A)
+        case .codex: return Color(hex: 0xE6E6EA)
+        case .antigravity: return Color(hex: 0x5B9DF5)
+        }
+    }
+
+    /// Colour for the menu bar bars. Codex follows the menu bar's text colour (black or white), like its monochrome logo,
+    /// since a fixed white would disappear on a light menu bar.
+    var menuBarColor: NSColor {
+        switch self {
+        case .claude: return NSColor(srgbRed: 0xE8 / 255, green: 0x74 / 255, blue: 0x4A / 255, alpha: 1)
+        case .codex: return .labelColor
+        case .antigravity: return NSColor(srgbRed: 0x5B / 255, green: 0x9D / 255, blue: 0xF5 / 255, alpha: 1)
         }
     }
 

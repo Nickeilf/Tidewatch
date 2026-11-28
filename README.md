@@ -47,7 +47,7 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 - 📊 **5-hour and weekly quotas** for all three agents in one table.
 - ⏱️ **A pace marker** shows whether you'll run out before the reset.
 - 📈 **Usage history.** How much of every 5-hour window and every week you actually used, so you know whether you're leaving quota on the table.
-- 📍 **A menu bar icon that means something.** One bar per agent, height = active threads.
+- 📍 **A menu bar icon that means something.** One bar per agent in its logo's colour, height = active threads.
 - 🌏 **English and 简体中文**, following your macOS language.
 - 🪶 **Tiny.** Native SwiftUI with zero dependencies; reads logs incrementally.
 
@@ -148,10 +148,12 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 ## 🚀 Usage
 
+<p align="center"><img src="docs/images/menubar.png" alt="Menu bar icon: idle, 4 threads running, and 5 running with one waiting, on light and dark menu bars" width="420"></p>
+
 | Menu bar icon | Meaning |
 |---|---|
-| grey, flat bars | Nothing running |
-| bars + `4` | 4 threads running. Bars, left to right: Claude Code, Codex, Antigravity |
+| grey dots | Nothing running |
+| bars + `4` | 4 threads running. One bar per agent, in its logo's colour (Claude Code, Codex, Antigravity); taller means more threads |
 | bars + `5` + 🟡 | An agent is waiting for you |
 
 **Activity tab.** The quota strip sits on top, with live threads grouped by agent below. Each agent is marked with its own app icon, taken from the app installed on your Mac; if the app isn't installed, a coloured box with its initials is shown instead (as in the screenshots).

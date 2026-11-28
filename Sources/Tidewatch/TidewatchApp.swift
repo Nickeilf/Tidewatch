@@ -77,8 +77,8 @@ struct TidewatchApp: App {
     }
 }
 
-/// Three rounded bars, one per agent, whose height follows that agent's active thread count,
-/// plus the total count and an amber dot when something waits for the user.
+/// Three rounded bars, one per agent in its own colour, whose height follows that agent's active thread count,
+/// plus the total count and an amber dot when something waits for the user. Agents with nothing running stay grey.
 enum MenuBarIcon {
     static func image(heights counts: [Int], count: Int, waiting: Bool) -> NSImage {
         let idle = count == 0
@@ -91,10 +91,11 @@ enum MenuBarIcon {
         let image = NSImage(size: size, flipped: false) { _ in
             // Drawn at display time, so labelColor matches the current menu bar appearance.
             let ink = idle ? NSColor.secondaryLabelColor : NSColor.labelColor
-            ink.setFill()
             for (i, n) in counts.prefix(3).enumerated() {
-                let h: CGFloat = idle ? 4 : (n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3))
+                let h: CGFloat = n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3)
                 let x = 2 + CGFloat(i) * 4.5
+                let color = n == 0 ? NSColor.tertiaryLabelColor : AgentKind.allCases[i].menuBarColor
+                color.setFill()
                 NSBezierPath(roundedRect: NSRect(x: x, y: 2, width: 3, height: h), xRadius: 1.5, yRadius: 1.5).fill()
             }
             if !text.isEmpty {
