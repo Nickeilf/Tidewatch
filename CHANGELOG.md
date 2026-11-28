@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-28
+
 ### Changed
 - READMEs brought up to date: token stats in the agent table and in how each agent is read, `make dump` output, token refresh interval, `TIDEWATCH_HOME`, and the roadmap.
 
@@ -162,7 +164,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.14.0...HEAD
+[Unreleased]: ../../compare/v0.14.1...HEAD
+[0.14.1]: ../../compare/v0.14.0...v0.14.1
 [0.14.0]: ../../compare/v0.13.0...v0.14.0
 [0.13.0]: ../../compare/v0.12.1...v0.13.0
 [0.12.1]: ../../compare/v0.12.0...v0.12.1
