@@ -483,8 +483,8 @@ struct QuotaTable: View {
                 }
             }
             if let group {
-                WindowCell(window: group.fiveHour)
-                WindowCell(window: group.weekly)
+                WindowCell(window: group.fiveHour, color: agent.color)
+                WindowCell(window: group.weekly, color: agent.color)
             }
         }
         .padding(12)
@@ -493,6 +493,8 @@ struct QuotaTable: View {
 
 struct WindowCell: View {
     let window: QuotaWindow?
+    /// The agent's colour, used for the remaining share.
+    let color: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -508,9 +510,12 @@ struct WindowCell: View {
                     Capsule().fill(Theme.track)
                     Capsule().fill(barColor).frame(width: geo.size.width * CGFloat(window?.remaining ?? 0))
                     if let pace = window?.pace {
+                        // Outlined in the panel colour so it stays visible on any fill; kept inside the bar's ends.
                         RoundedRectangle(cornerRadius: 1).fill(Theme.text)
                             .frame(width: 2, height: 11)
-                            .offset(x: geo.size.width * CGFloat(pace) - 1)
+                            .padding(.horizontal, 1)
+                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 1.5))
+                            .offset(x: min(geo.size.width - 4, max(0, geo.size.width * CGFloat(pace) - 2)))
                     }
                 }
             }
@@ -536,7 +541,7 @@ struct WindowCell: View {
     }
     private var barColor: Color {
         guard let w = window else { return Theme.track }
-        return w.unused ? Color(hex: 0x5A5A62) : (w.isLow ? Theme.red : Color(hex: 0xE6E6EA))
+        return w.unused ? Color(hex: 0x5A5A62) : (w.isLow ? Theme.red : color)
     }
 }
 

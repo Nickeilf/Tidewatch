@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Quota bars now use each agent's colour instead of plain white, and the even-pace marker has a dark outline so it stays visible on any bar and no longer pokes past the end at 100%.
+
 ## [0.7.0] - 2026-11-28
 
 ### Changed
