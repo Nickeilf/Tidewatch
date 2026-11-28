@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
 ### Added
 - **"Needs you" for Antigravity.** Detected from the step status in each conversation's database, with the question and its options (or the command) in the notification.
 - **Stats tab.** It shows the peak use of every 5-hour window over the last 7 days, with average use, the number of maxed-out windows, and this week's and last week's totals. History is stored in `~/.tidewatch/history.json`, and Codex's past week is rebuilt from its own logs.
@@ -56,7 +58,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.3.0...HEAD
+[Unreleased]: ../../compare/v0.4.0...HEAD
+[0.4.0]: ../../compare/v0.3.0...v0.4.0
 [0.3.0]: ../../compare/v0.2.0...v0.3.0
 [0.2.0]: ../../compare/v0.1.0...v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0
