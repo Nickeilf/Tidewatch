@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
 ### Added
 - English interface. The app follows the macOS language and falls back to English; Simplified Chinese is still included.
 - `--snapshot <dir> --lang zh-Hans` renders the screenshots in Chinese.
@@ -35,5 +37,6 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: https://github.com/Nickeilf/AgentTracker/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Nickeilf/AgentTracker/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Nickeilf/AgentTracker/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Nickeilf/AgentTracker/releases/tag/v0.1.0
