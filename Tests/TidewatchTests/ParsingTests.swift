@@ -159,6 +159,13 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(fives[1].peakUsed, 0.05, accuracy: 0.001)
     }
 
+    func testInMemoryHistoryNeverTouchesTheRealFile() {
+        let before = FileManager.default.contents(atPath: QuotaHistory.path)
+        let h = QuotaHistory(records: [])
+        h.record([quota(used: 0.42, reset: Date().addingTimeInterval(3600))])
+        XCTAssertEqual(FileManager.default.contents(atPath: QuotaHistory.path), before)
+    }
+
     func testStatsAverageOnlyFinishedWindows() {
         let now = Date()
         func rec(_ hoursFromNow: Double, _ used: Double) -> WindowRecord {

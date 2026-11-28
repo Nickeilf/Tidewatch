@@ -41,9 +41,12 @@ final class QuotaHistory {
     private let lock = NSLock()
     private var records: [WindowRecord] = []
     private let keepDays: Double = 35
+    /// Where records are saved; nil keeps them in memory only (tests), so the real history is never overwritten.
+    private let savePath: String?
 
     init(records: [WindowRecord]? = nil) {
-        if let records { self.records = records; return }
+        if let records { self.records = records; savePath = nil; return }
+        savePath = Self.path
         if let data = FileManager.default.contents(atPath: Self.path),
            let decoded = try? Self.decoder.decode([WindowRecord].self, from: data) {
             self.records = decoded
@@ -89,7 +92,8 @@ final class QuotaHistory {
     }
 
     private func save(_ snapshot: [WindowRecord]) {
-        let url = URL(fileURLWithPath: Self.path)
+        guard let savePath else { return }
+        let url = URL(fileURLWithPath: savePath)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? Self.encoder.encode(snapshot) { try? data.write(to: url, options: .atomic) }
     }

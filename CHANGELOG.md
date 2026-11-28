@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Running the unit tests overwrote the real quota history in `~/.tidewatch/history.json`, erasing recorded Claude Code and Antigravity windows. Test histories now stay in memory.
+
 ## [0.7.2] - 2026-11-28
 
 ### Fixed
