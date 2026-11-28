@@ -497,7 +497,8 @@ struct QuotaTable: View {
             } else {
                 ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
                     if i > 0 { Hairline() }
-                    row(agent: agent, showName: i == 0, subtitle: g.subtitle, group: g)
+                    // Group names only matter when an agent has several limit groups (Antigravity); no plan names.
+                    row(agent: agent, showName: i == 0, subtitle: groups.count > 1 ? g.subtitle : "", group: g)
                 }
             }
         }

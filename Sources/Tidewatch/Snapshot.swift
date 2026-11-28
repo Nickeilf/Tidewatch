@@ -156,8 +156,8 @@ enum SampleData {
     static func history(now: Date = Date()) -> [WindowRecord] {
         var out: [WindowRecord] = []
         let profiles: [(AgentKind, String, String, [Double])] = [
-            (.claude, "claude", L.f("%@ plan", "Max"), [0.42, 0.88, 1.0, 0.35, 0.71, 0.96, 0.55, 0.62, 0.81, 1.0, 0.47, 0.66, 0.92, 0.38, 0.62]),
-            (.codex, "codex", L.f("%@ plan", "Plus"), [0.21, 0.35, 0.18, 0.64, 0.40, 0.29, 0.55, 0.33, 0.44]),
+            (.claude, "claude", "", [0.42, 0.88, 1.0, 0.35, 0.71, 0.96, 0.55, 0.62, 0.81, 1.0, 0.47, 0.66, 0.92, 0.38, 0.62]),
+            (.codex, "codex", "", [0.21, 0.35, 0.18, 0.64, 0.40, 0.29, 0.55, 0.33, 0.44]),
             (.antigravity, "gemini", L.t("Gemini models"), [0.55, 0.93, 0.71, 1.0, 0.64, 0.88]),
         ]
         for (agent, group, label, uses) in profiles {
@@ -216,10 +216,10 @@ enum SampleData {
         }
         return [
             .claude: AgentQuota(agent: .claude, groups: [
-                QuotaGroup(id: "claude", subtitle: L.f("%@ plan", "Max"), fiveHour: w(0.38, resetIn: 3.2, window: 5), weekly: w(0.71, resetIn: 82, window: 168)),
+                QuotaGroup(id: "claude", subtitle: "", fiveHour: w(0.38, resetIn: 3.2, window: 5), weekly: w(0.71, resetIn: 82, window: 168)),
             ], updatedAt: now),
             .codex: AgentQuota(agent: .codex, groups: [
-                QuotaGroup(id: "codex", subtitle: L.f("%@ plan", "Plus"), fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
+                QuotaGroup(id: "codex", subtitle: "", fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
             ], updatedAt: now),
             .antigravity: AgentQuota(agent: .antigravity, groups: [
                 QuotaGroup(id: "gemini", subtitle: L.t("Gemini models"), fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168)),

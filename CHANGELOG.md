@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- No plan names under agents. Antigravity doesn't report its plan, so none is shown for any agent. A subtitle now only names a limit group, and only for an agent with more than one (Antigravity's Gemini, and Claude and GPT, on the Quota tab).
+
 ## [0.12.1] - 2026-11-28
 
 ### Fixed

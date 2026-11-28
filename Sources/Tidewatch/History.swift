@@ -168,7 +168,11 @@ final class QuotaHistory {
                 out.append((agent, r.group, label))
             }
         }
-        return out.map { (agent: $0.0, group: $0.1, label: $0.2) }
+        // A label only tells groups apart; an agent with a single group gets none (older records may hold a plan name).
+        return out.map { item in
+            let several = out.filter { $0.0 == item.0 }.count > 1
+            return (agent: item.0, group: item.1, label: several ? item.2 : "")
+        }
     }
 
     private static let encoder: JSONEncoder = {

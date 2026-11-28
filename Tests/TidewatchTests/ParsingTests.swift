@@ -164,6 +164,18 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(FileManager.default.contents(atPath: QuotaHistory.path), before)
     }
 
+    func testGroupLabelsOnlyWhenAnAgentHasSeveral() {
+        func rec(_ agent: AgentKind, _ group: String, _ label: String) -> WindowRecord {
+            WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "5h",
+                         resetsAt: Date(), length: 18000, peakUsed: 0.5, lastSeen: Date())
+        }
+        let groups = QuotaHistory.groups([rec(.codex, "codex", "Plus plan"),
+                                          rec(.antigravity, "gemini", "Gemini models"),
+                                          rec(.antigravity, "3p", "Claude and GPT models")])
+        XCTAssertEqual(groups.first { $0.agent == .codex }?.label, "", "a lone group shows no label, so no plan name")
+        XCTAssertEqual(groups.filter { $0.agent == .antigravity }.map(\.label), ["Gemini models", "Claude and GPT models"])
+    }
+
     func testStatsAverageOnlyFinishedWindows() {
         let now = Date()
         func rec(_ hoursFromNow: Double, _ used: Double) -> WindowRecord {

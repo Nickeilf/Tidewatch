@@ -23,8 +23,8 @@ enum CodexQuota {
                   let limits = result["rateLimits"] as? [String: Any] else {
                 q.error = L.f("%@ returned no usage", "codex"); return q
             }
-            let plan = (limits["planType"] as? String).map { $0.capitalized } ?? ""
-            q.groups = [QuotaGroup(id: "codex", subtitle: plan.isEmpty ? "" : L.f("%@ plan", plan),
+            // The plan type is left out on purpose: Antigravity doesn't report one, so no agent shows it.
+            q.groups = [QuotaGroup(id: "codex", subtitle: "",
                                    fiveHour: window(limits["primary"]), weekly: window(limits["secondary"]))]
         } catch {
             q.error = "\(error)"
