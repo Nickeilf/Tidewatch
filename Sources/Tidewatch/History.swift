@@ -36,7 +36,7 @@ struct WindowStats: Equatable {
 /// Every quota refresh updates the running cycle's peak; Codex history is also rebuilt from its own logs.
 final class QuotaHistory {
     static let shared = QuotaHistory()
-    static let path = Paths.home + "/.tidewatch/history.json"
+    static let path = Paths.dataDir + "/history.json"
 
     private let lock = NSLock()
     private var records: [WindowRecord] = []

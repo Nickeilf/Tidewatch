@@ -1,7 +1,7 @@
 import XCTest
 @testable import Tidewatch
 
-final class ClaudeUsageTests: XCTestCase {
+final class ClaudeUsageTests: IsolatedTestCase {
     func testParsesSessionAndWeeklyLines() {
         let text = """
         You are currently using your subscription to power your Claude Code usage
@@ -37,7 +37,7 @@ final class ClaudeUsageTests: XCTestCase {
     }
 }
 
-final class PlanTests: XCTestCase {
+final class PlanTests: IsolatedTestCase {
     func testAdvanceMovesToNextPendingStep() {
         var plan = Activity.Plan()
         plan.replace([("Look around", "in_progress"), ("Build", "pending"), ("Test", "pending")])
@@ -51,7 +51,7 @@ final class PlanTests: XCTestCase {
     }
 }
 
-final class TextTests: XCTestCase {
+final class TextTests: IsolatedTestCase {
     func testFirstSentenceStopsAtPunctuation() {
         XCTAssertEqual(Phrase.firstSentence("**Data formats look good.** Next I'll write code."), "Data formats look good")
         XCTAssertEqual(Phrase.firstSentence("界面改好了。接下来写代码"), "界面改好了")
@@ -71,7 +71,7 @@ final class TextTests: XCTestCase {
     }
 }
 
-final class InputRequestTests: XCTestCase {
+final class InputRequestTests: IsolatedTestCase {
     func testBashRequestShowsCommandAndDescription() {
         let r = ClaudeThreads.describeRequest("Bash", ["command": "npm test -- --ci", "description": "Run the CI suite"], cwd: nil)
         XCTAssertEqual(r.kind, .approval)
@@ -88,9 +88,7 @@ final class InputRequestTests: XCTestCase {
     }
 
     func testPendingToolIsTheOneWithoutAResult() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let path = dir.appendingPathComponent("t.jsonl").path
+        let path = try fixture("t.jsonl")
         let lines = [
             #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"/x/a.swift"}}]}}"#,
             #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}}"#,
@@ -103,7 +101,7 @@ final class InputRequestTests: XCTestCase {
     }
 }
 
-final class WaitingDetectionTests: XCTestCase {
+final class WaitingDetectionTests: IsolatedTestCase {
     func testCodexEscalatedExecCallIsAnApproval() {
         let js = #"text(await tools.exec_command({cmd:"echo hi > out.txt",workdir:"/tmp",sandbox_permissions:"require_escalated",justification:"Allow writing out.txt?"}))"#
         let r = CodexThreads.escalationRequest(["type": "custom_tool_call", "name": "exec", "input": js], cwd: nil)
@@ -125,10 +123,9 @@ final class WaitingDetectionTests: XCTestCase {
     }
 }
 
-final class LivenessTests: XCTestCase {
+final class LivenessTests: IsolatedTestCase {
     func testLockProbeSeesAHeldLockAndAFreeOne() throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".lock").path
-        FileManager.default.createFile(atPath: path, contents: nil)
+        let path = try fixture("thread.lock", contents: "")
         XCTAssertFalse(Liveness.isLockHeld(path), "nobody holds a fresh lock file")
         let fd = open(path, O_RDONLY)
         defer { close(fd) }
@@ -139,7 +136,7 @@ final class LivenessTests: XCTestCase {
     }
 }
 
-final class HistoryTests: XCTestCase {
+final class HistoryTests: IsolatedTestCase {
     private func quota(used: Double, reset: Date) -> AgentQuota {
         AgentQuota(agent: .codex, groups: [QuotaGroup(id: "codex", subtitle: "",
             fiveHour: QuotaWindow(remaining: 1 - used, resetsAt: reset, windowSeconds: 5 * 3600), weekly: nil)], updatedAt: Date())
@@ -159,7 +156,7 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(fives[1].peakUsed, 0.05, accuracy: 0.001)
     }
 
-    func testInMemoryHistoryNeverTouchesTheRealFile() {
+    func testInMemoryHistoryNeverWritesAFile() {
         let before = FileManager.default.contents(atPath: QuotaHistory.path)
         let h = QuotaHistory(records: [])
         h.record([quota(used: 0.42, reset: Date().addingTimeInterval(3600))])
@@ -181,7 +178,7 @@ final class HistoryTests: XCTestCase {
     }
 }
 
-final class LocalizationTests: XCTestCase {
+final class LocalizationTests: IsolatedTestCase {
     /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
     func testChineseTableKeepsPlaceholders() throws {
         let url = URL(fileURLWithPath: #filePath)
@@ -199,7 +196,7 @@ final class LocalizationTests: XCTestCase {
     }
 }
 
-final class QuotaWindowTests: XCTestCase {
+final class QuotaWindowTests: IsolatedTestCase {
     func testPaceAndFlags() {
         let w = QuotaWindow(remaining: 0.1, resetsAt: Date().addingTimeInterval(2.5 * 3600), windowSeconds: 5 * 3600)
         XCTAssertEqual(w.pace ?? 0, 0.5, accuracy: 0.01)

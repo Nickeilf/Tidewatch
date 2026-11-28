@@ -5,7 +5,7 @@ import Foundation
 ///    whenever Claude Code runs in a terminal. Used when it is less than 10 minutes old.
 /// 2. `claude -p /usage`, the same report the /usage command shows. It runs locally and uses no tokens.
 enum ClaudeQuota {
-    static let cachePath = Paths.home + "/.tidewatch/claude-usage.json"
+    static let cachePath = Paths.dataDir + "/claude-usage.json"
 
     static func fetch() async -> AgentQuota {
         if let cached = fromStatusLineCache() { return cached }

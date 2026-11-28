@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Tests are fully separated from real data. Under XCTest, Tidewatch's data folder is a temp folder, and every test writes its fixtures to its own temp folder, which is removed afterwards. A test fails if any data path points at `~/.tidewatch`.
+- `TIDEWATCH_HOME` overrides the data folder (default `~/.tidewatch`).
+
 ## [0.7.3] - 2026-11-28
 
 ### Fixed

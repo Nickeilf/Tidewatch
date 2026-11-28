@@ -38,6 +38,17 @@ extension Color {
 enum Paths {
     static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
+    /// Tidewatch's own data (history, Claude status line cache): `~/.tidewatch`, or `$TIDEWATCH_HOME` if set.
+    /// Under XCTest it is always a throwaway folder in the temp directory, so tests can never read or overwrite
+    /// the real data, whatever they do.
+    static let dataDir: String = {
+        if isTesting { return NSTemporaryDirectory() + "tidewatch-tests-\(getpid())/data" }
+        if let custom = ProcessInfo.processInfo.environment["TIDEWATCH_HOME"], !custom.isEmpty { return expand(custom) }
+        return home + "/.tidewatch"
+    }()
+
+    static let isTesting = NSClassFromString("XCTestCase") != nil
+
     static func expand(_ p: String) -> String { p.hasPrefix("~") ? home + p.dropFirst() : p }
 
     /// GUI apps start with a minimal PATH, so look in the usual install locations.
