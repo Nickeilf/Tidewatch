@@ -33,6 +33,9 @@ struct PopoverView: View {
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
         .background { if !isSnapshot { WindowFitter(appearance: appearance.nsAppearance) } }
+        // Pinned to the top: while the window catches up with a new tab's height, the content stays put
+        // instead of being centred in the old height, which made tab switches jump.
+        .frame(maxHeight: isSnapshot ? nil : .infinity, alignment: .top)
         .background(Theme.surface)
         .foregroundStyle(Theme.text)
         .modifier(SchemeOverride(scheme: isSnapshot ? nil : appearance.colorScheme))
@@ -55,9 +58,12 @@ struct WindowFitter: NSViewRepresentable {
     final class FitterView: NSView {
         var appearanceSetting: NSAppearance?
 
+        private var resizing = false
+
         override func layout() {
             super.layout()
-            fit()
+            // Resize in the same pass as the new content's layout, so no frame shows the old height.
+            resize()
         }
 
         override func viewDidMoveToWindow() {
@@ -66,20 +72,24 @@ struct WindowFitter: NSViewRepresentable {
         }
 
         func fit() {
+            DispatchQueue.main.async { [weak self] in self?.resize() }
+        }
+
+        private func resize() {
             // This view sits behind the content with the content's exact size.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window else { return }
-                // Even mid-resize, any uncovered area shows the popover color instead of see-through.
-                if window.appearance != self.appearanceSetting { window.appearance = self.appearanceSetting }
-                window.backgroundColor = Theme.surfaceNS
-                let target = self.bounds.height
-                guard target > 0, abs(window.contentLayoutRect.height - target) > 0.5 else { return }
-                var frame = window.frame
-                let newFrame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: frame.width, height: target))
-                frame.origin.y += frame.height - newFrame.height
-                frame.size.height = newFrame.height
-                window.setFrame(frame, display: true, animate: false)
-            }
+            guard !resizing, let window else { return }
+            // Even mid-resize, any uncovered area shows the popover color instead of see-through.
+            if window.appearance != appearanceSetting { window.appearance = appearanceSetting }
+            window.backgroundColor = Theme.surfaceNS
+            let target = bounds.height
+            guard target > 0, abs(window.contentLayoutRect.height - target) > 0.5 else { return }
+            resizing = true
+            defer { resizing = false }
+            var frame = window.frame
+            let newFrame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: frame.width, height: target))
+            frame.origin.y += frame.height - newFrame.height   // keep the top edge under the menu bar
+            frame.size.height = newFrame.height
+            window.setFrame(frame, display: true, animate: false)
         }
     }
 }
@@ -586,7 +596,7 @@ struct Footer: View {
                 }
                 Spacer()
             } else if tab == .stats, (statsOverride ?? statsMode) == .tokens {
-                Text(L.t("Faded = cache reads · counted from this Mac's logs"))
+                Text(L.t("Solid = cache reads · counted from this Mac's logs"))
                 Spacer()
             } else if tab == .stats {
                 Text(L.t("Peak use of each window · saved locally"))

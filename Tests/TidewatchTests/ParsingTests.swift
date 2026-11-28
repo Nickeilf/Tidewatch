@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Tidewatch
 
@@ -292,5 +293,21 @@ final class TokenTests: IsolatedTestCase {
         XCTAssertEqual(Fmt.tokens(12_340), "12.3K")
         XCTAssertEqual(Fmt.tokens(275_000_000), "275M")
         XCTAssertEqual(Fmt.tokens(1_200_000_000), "1.2B")
+    }
+}
+
+final class PopoverSizeTests: IsolatedTestCase {
+    /// The popover pins its content to the top with a flexible frame; its fitting size must still be the
+    /// content's height, or MenuBarExtra would size the window to the whole screen.
+    @MainActor
+    func testPopoverFitsItsContentOnEveryTab() {
+        let store = Store(sample: ())
+        for tab in [Tab.activity, .quota, .stats] {
+            let view = NSHostingView(rootView: PopoverView(initialTab: tab).environmentObject(store))
+            let size = view.fittingSize
+            XCTAssertEqual(size.width, 560, accuracy: 1)
+            XCTAssertGreaterThan(size.height, 150, "\(tab)")
+            XCTAssertLessThan(size.height, 700, "\(tab) must fit its content, not fill the screen")
+        }
     }
 }

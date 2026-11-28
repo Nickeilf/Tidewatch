@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Token bars: the faded bar is the day's total and the solid part inside it is cache reads, so a high cache hit fills most of the bar. Before, the solid part showed fresh tokens.
+- Switching between Activity, Quota and Stats no longer makes the content jump. The content is pinned to the top and the window resizes in the same layout pass.
+
 ## [0.12.0] - 2026-11-28
 
 ### Changed

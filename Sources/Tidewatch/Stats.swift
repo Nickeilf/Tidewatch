@@ -275,8 +275,8 @@ struct TokenStatsView: View {
     }
 }
 
-/// One bar per day, newest on the right, sized like the quota bars. The solid part is fresh tokens
-/// (input, cache writes, output); the faded part on top is cache reads, so the share of faded shows the cache hit rate.
+/// One bar per day, newest on the right, sized like the quota bars. The faded bar is the day's total; the solid part
+/// inside it is cache reads, so a 99% cache hit fills almost the whole bar.
 struct DayBars: View {
     let series: [(day: Date, tally: TokenTally)]
     let color: Color
@@ -308,13 +308,13 @@ struct DayBars: View {
         if t.total == 0 {
             RoundedRectangle(cornerRadius: 1.5).fill(Theme.track).frame(width: width, height: 2)
         } else {
-            let fresh = CGFloat(t.total - t.cacheRead) * scale
-            let cached = CGFloat(t.cacheRead) * scale
-            VStack(spacing: 0) {
-                color.opacity(0.35).frame(height: cached)
-                color.frame(height: fresh)
+            let total = max(2, CGFloat(t.total) * scale)
+            let cached = min(total, CGFloat(t.cacheRead) * scale)
+            ZStack(alignment: .bottom) {
+                color.opacity(0.35)
+                color.frame(height: cached)
             }
-            .frame(width: width, height: max(2, fresh + cached))
+            .frame(width: width, height: total)
             .clipShape(RoundedRectangle(cornerRadius: 1.5))
         }
     }

@@ -175,7 +175,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
 *Tokens* shows how many tokens each agent used per day over the last 14 days, counted from its own logs on this Mac.
-- Each bar has two parts: the solid bottom is fresh tokens (input, cache writes, output) and the faded top is cache reads. The more faded, the better the cache is working.
+- Each faded bar is that day's total, and the solid part inside it is cache reads. The closer the solid part is to the top, the better the cache is working.
 - Below the bars: the cache hit rate (cache reads ÷ all prompt tokens) and the daily average over the last 7 days.
 - On the right: the total for the last 7 days and the change from the 7 before. Hover a bar for that day's numbers.
 - Use on other machines or on the web isn't counted.
