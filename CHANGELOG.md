@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-28
+
 ### Changed
 - Idle dots in the menu bar follow its light or dark look: grey on a light menu bar, whitish on a dark one. They stay shorter and fainter than an active Codex bar.
 
@@ -127,7 +129,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.9.0...HEAD
+[Unreleased]: ../../compare/v0.10.0...HEAD
+[0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.0...v0.9.0
 [0.8.0]: ../../compare/v0.7.4...v0.8.0
 [0.7.4]: ../../compare/v0.7.3...v0.7.4
