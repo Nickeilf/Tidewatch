@@ -76,9 +76,27 @@ struct WindowFitter: NSViewRepresentable {
 
 // MARK: - Shared pieces
 
+/// The agent's app icon when its app is installed, otherwise a coloured box with its initials.
+/// README images (snapshot mode) always use the box, so the repo contains no third-party logos.
 struct Monogram: View {
     let agent: AgentKind
+    @Environment(\.isSnapshot) private var isSnapshot
+
     var body: some View {
+        if !isSnapshot || Snapshot.useAppIcons, let icon = agent.appIcon {
+            // macOS icons keep a transparent margin, so draw slightly larger than the 16 pt slot.
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 19, height: 19)
+                .frame(width: 16, height: 16)
+                .accessibilityLabel(agent.name)
+        } else {
+            box
+        }
+    }
+
+    private var box: some View {
         Text(agent.mono)
             .font(.system(size: 8, weight: .bold))
             .foregroundStyle(Color(hex: 0x141416))
@@ -402,13 +420,12 @@ struct ThreadRow: View {
     }
 }
 
-func openAgentApp(_ thread: AgentThread) { openApp(named: thread.agent.appName) }
+func openAgentApp(_ thread: AgentThread) { openApp(thread.agent) }
 
-func openApp(named name: String) {
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    p.arguments = ["-a", name]
-    try? p.run()
+/// Brings the agent's desktop app forward, found by bundle identifier (the app name varies, e.g. Codex lives in ChatGPT.app).
+func openApp(_ agent: AgentKind) {
+    guard let url = agent.appURL else { return }
+    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
 }
 
 // MARK: - Quota tab

@@ -13,6 +13,7 @@ enum Entry {
             MainActor.assumeIsolated { Snapshot.logo(to: path) }
         } else if let i = args.firstIndex(of: "--snapshot") {
             let dir = args.indices.contains(i + 1) ? args[i + 1] : "docs/images"
+            Snapshot.useAppIcons = args.contains("--app-icons")
             if let j = args.firstIndex(of: "--lang"), args.indices.contains(j + 1) {
                 L.use(lproj: "Resources/\(args[j + 1]).lproj")
             }
@@ -124,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if let raw = response.notification.request.content.userInfo["agent"] as? String, let agent = AgentKind(rawValue: raw) {
-            openApp(named: agent.appName)
+            openApp(agent)
         }
         completionHandler()
     }

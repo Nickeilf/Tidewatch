@@ -154,7 +154,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 | bars + `4` | 4 threads running. Bars, left to right: Claude Code, Codex, Antigravity |
 | bars + `5` + 🟡 | An agent is waiting for you |
 
-**Activity tab.** The quota strip sits on top, with live threads grouped by agent below.
+**Activity tab.** The quota strip sits on top, with live threads grouped by agent below. Each agent is marked with its own app icon, taken from the app installed on your Mac; if the app isn't installed, a coloured box with its initials is shown instead (as in the screenshots).
 - Click a row to open that agent's app. Hover a row to see the full text.
 - Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 

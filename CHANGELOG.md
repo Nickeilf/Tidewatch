@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Agents are shown with their own app icons, read from the apps installed on your Mac (no logo files are bundled). The coloured initials remain as a fallback and in README images.
+
+### Fixed
+- Clicking a Codex thread didn't open anything when Codex lives inside ChatGPT.app. Apps are now opened by bundle identifier.
+
 ## [0.5.0] - 2026-11-28
 
 ### Changed

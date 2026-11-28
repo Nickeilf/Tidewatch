@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum AgentKind: String, CaseIterable, Identifiable {
@@ -29,14 +30,30 @@ enum AgentKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Name of the desktop app to bring forward when a thread row is clicked.
-    var appName: String {
+    /// Bundle identifiers of the agent's desktop app, most specific first. Codex ships inside ChatGPT.app
+    /// on some Macs, which registers `com.openai.codex` itself.
+    var bundleIDs: [String] {
         switch self {
-        case .claude: return "Claude"
-        case .codex: return "Codex"
-        case .antigravity: return "Antigravity"
+        case .claude: return ["com.anthropic.claudefordesktop"]
+        case .codex: return ["com.openai.codex", "com.openai.chat"]
+        case .antigravity: return ["com.google.antigravity"]
         }
     }
+
+    /// Where the agent's desktop app is installed, if it is.
+    var appURL: URL? {
+        bundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
+    }
+
+    /// The installed app's own icon, used in place of the coloured box. Cached; nil if the app isn't installed.
+    var appIcon: NSImage? {
+        if let cached = AgentKind.iconCache[self] { return cached }
+        let icon = appURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
+        AgentKind.iconCache[self] = icon
+        return icon
+    }
+
+    private static var iconCache: [AgentKind: NSImage?] = [:]
 }
 
 enum ThreadStatus: Int, Comparable {

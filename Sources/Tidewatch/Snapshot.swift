@@ -4,6 +4,9 @@ import SwiftUI
 /// `Tidewatch --snapshot <dir> [--lang zh-Hans]` renders the popover with built-in sample data to PNG files.
 /// Used for the README screenshots, so they never contain anyone's real sessions.
 enum Snapshot {
+    /// `--app-icons`: draw the installed apps' icons instead of the boxes (for local previews only; README images keep the boxes).
+    static var useAppIcons = false
+
     @MainActor
     static func run(outputDir: String) {
         let store = Store(sample: ())

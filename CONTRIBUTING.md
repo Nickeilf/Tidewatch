@@ -59,6 +59,7 @@ To add a language:
 - **Keep it cheap.** Readers run every 5 seconds. Read the end of large files only, and cache by file size.
 - **Match the design.** The popover uses a 16 pt content edge, a 16 pt icon column with text from 40 pt, a 4 pt spacing rhythm, and 11/12/13/14 pt type. Colours live in `Theme`.
 - **No hard-coded UI text.** Wrap user-visible strings in `L.t` / `L.f` and add the Chinese translation.
+- **No third-party logos in the repo.** Agent icons are read at runtime from the installed apps; README images use the initials.
 - **Screenshots come from sample data.** Run `make snapshot` (English) and `make snapshot-zh` (Chinese), and never commit screenshots of real sessions.
 
 ## Pull requests
