@@ -236,3 +236,55 @@ final class MenuBarIconTests: IsolatedTestCase {
         }
     }
 }
+
+final class TokenTests: IsolatedTestCase {
+    private let old = Date(timeIntervalSince1970: 0)
+
+    func testClaudeCountsEachMessageOnce() throws {
+        let reply = #"{"timestamp":"2026-11-27T10:00:00.000Z","message":{"id":"msg_1","usage":{"input_tokens":10,"cache_creation_input_tokens":200,"cache_read_input_tokens":3000,"output_tokens":40}}}"#
+        let path = try fixture("claude.jsonl", contents: [reply, reply, reply].joined(separator: "\n") + "\n")
+        let state = TokenScanner().update(path, cutoff: old, parse: TokenLines.claude)
+        let total = state.days.values.reduce(TokenTally(), +)
+        XCTAssertEqual(total, TokenTally(input: 10, cacheWrite: 200, cacheRead: 3000, output: 40), "one reply over three lines counts once")
+    }
+
+    func testCodexSkipsRepeatedEventsAndSplitsCachedInput() throws {
+        func event(_ total: Int) -> String {
+            #"{"timestamp":"2026-11-27T10:00:00.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":"# + "\(total)" + #"},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"total_tokens":1050}}}}"#
+        }
+        let path = try fixture("rollout.jsonl", contents: [event(1050), event(1050), event(2100)].joined(separator: "\n") + "\n")
+        let total = TokenScanner().update(path, cutoff: old, parse: TokenLines.codex).days.values.reduce(TokenTally(), +)
+        XCTAssertEqual(total, TokenTally(input: 400, cacheRead: 1600, output: 100), "the repeated event is skipped")
+        XCTAssertEqual(total.total, 2100)
+    }
+
+    func testAntigravityAddsCacheReadsToInput() {
+        let line = #"{"step_index":3,"created_at":"2026-11-28T01:55:35Z","model":"gemini","input_tokens":3628,"cache_read_tokens":8434,"output_tokens":266}"#
+        XCTAssertEqual(TokenLines.antigravity(line)?.tally.total, 3628 + 8434 + 266)
+    }
+
+    func testReadsOnlyNewCompleteLines() throws {
+        let line = { (id: String) in #"{"timestamp":"2026-11-27T10:00:00.000Z","message":{"id":""# + id + #"","usage":{"input_tokens":1,"output_tokens":1}}}"# }
+        let path = try fixture("grow.jsonl", contents: line("a") + "\n" + line("b"))   // second line not finished yet
+        let scanner = TokenScanner()
+        XCTAssertEqual(scanner.update(path, cutoff: old, parse: TokenLines.claude).days.values.reduce(0) { $0 + $1.total }, 2)
+        let h = try XCTUnwrap(FileHandle(forWritingAtPath: path))
+        h.seekToEndOfFile(); h.write(Data("\n".utf8)); try h.close()
+        XCTAssertEqual(scanner.update(path, cutoff: old, parse: TokenLines.claude).days.values.reduce(0) { $0 + $1.total }, 4)
+    }
+
+    func testWeekSumsAndCompactFormat() {
+        let cal = Calendar.current
+        let now = Date()
+        let today = cal.startOfDay(for: now)
+        var usage = TokenUsage()
+        usage.days[.codex] = [today: TokenTally(output: 5), cal.date(byAdding: .day, value: -8, to: today)!: TokenTally(output: 7)]
+        XCTAssertEqual(usage.week(.codex, now: now).total, 5)
+        XCTAssertEqual(usage.week(.codex, weeksBack: 1, now: now).total, 7)
+        XCTAssertEqual(usage.series(.codex, count: 14, now: now).count, 14)
+        XCTAssertEqual(Fmt.tokens(950), "950")
+        XCTAssertEqual(Fmt.tokens(12_340), "12.3K")
+        XCTAssertEqual(Fmt.tokens(275_000_000), "275M")
+        XCTAssertEqual(Fmt.tokens(1_200_000_000), "1.2B")
+    }
+}

@@ -53,6 +53,16 @@ enum Dump {
                 let avg = five.averageUsed.map { "\(Int($0 * 100))%" } ?? "—"
                 print("  \(g.agent.name) \(g.label)  5h windows (7 days): \(five.finished.count) finished, avg \(avg), \(five.maxedCount) maxed")
             }
+            let start = Date()
+            let tokens = TokenScanner.shared.scan()
+            print("\nTokens (scanned in \(String(format: "%.1f", Date().timeIntervalSince(start)))s)")
+            for agent in AgentKind.allCases {
+                let days = tokens.series(agent, count: 14).map { Fmt.tokens($0.tally.total) }.joined(separator: " ")
+                print("  \(agent.name)  7 days \(Fmt.tokens(tokens.week(agent).total))  previous 7 \(Fmt.tokens(tokens.week(agent, weeksBack: 1).total))")
+                print("    \(days)")
+            }
+            let again = Date(); _ = TokenScanner.shared.scan()
+            print("  rescan \(String(format: "%.2f", Date().timeIntervalSince(again)))s")
             done.signal()
         }
         done.wait()

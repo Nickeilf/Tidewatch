@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Stats tab → Tokens: tokens used per day by each agent over the last 14 days, the last-7-days total and the change from the 7 days before. Counted from each agent's own logs on this Mac (Claude Code transcripts, Codex rollouts, Antigravity transcripts), read incrementally, with cached, input and output tokens in the tooltip.
+
 ## [0.10.0] - 2026-11-28
 
 ### Changed

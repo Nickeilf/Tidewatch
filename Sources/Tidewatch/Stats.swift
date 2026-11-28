@@ -1,14 +1,74 @@
 import SwiftUI
 
-/// Stats tab: how much of each 5-hour window and each week was actually used.
+enum StatsMode: String, CaseIterable {
+    case windows, tokens
+    static let key = "statsMode"
+    var label: String { self == .windows ? L.t("Windows") : L.t("Tokens") }
+}
+
+/// Stats tab: quota windows used (Windows) or tokens used per day (Tokens).
 struct StatsView: View {
+    @AppStorage(StatsMode.key) private var mode = StatsMode.windows
+    @Environment(\.statsModeOverride) private var override
+
+    var body: some View {
+        let current = override ?? mode
+        // The switch sits in the empty first cell of the column headings.
+        let picker = AnyView(ModePicker(mode: $mode, current: current))
+        switch current {
+        case .windows: WindowStatsView(picker: picker)
+        case .tokens: TokenStatsView(picker: picker)
+        }
+    }
+}
+
+/// Small two-way switch under the tabs, styled like them but smaller.
+struct ModePicker: View {
+    @Binding var mode: StatsMode
+    let current: StatsMode
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(StatsMode.allCases, id: \.self) { m in
+                let on = m == current
+                Button { mode = m } label: {
+                    Text(m.label)
+                        .font(.system(size: 11, weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? Theme.text : Theme.textTab)
+                        .padding(.horizontal, 10)
+                        .frame(height: 20)
+                        .background(on ? Theme.controlOn : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 7))
+    }
+}
+
+private struct StatsModeOverrideKey: EnvironmentKey { static let defaultValue: StatsMode? = nil }
+
+extension EnvironmentValues {
+    /// Forces a Stats mode, for README images.
+    var statsModeOverride: StatsMode? {
+        get { self[StatsModeOverrideKey.self] }
+        set { self[StatsModeOverrideKey.self] = newValue }
+    }
+}
+
+/// How much of each 5-hour window and each week was actually used.
+struct WindowStatsView: View {
     @EnvironmentObject var store: Store
+    let picker: AnyView
     private let columns = [GridItem(.fixed(150), spacing: 16), GridItem(.flexible(), spacing: 16), GridItem(.fixed(132))]
 
     var body: some View {
         let groups = QuotaHistory.groups(store.history)
         VStack(spacing: 8) {
             if groups.isEmpty {
+                picker.frame(maxWidth: .infinity, alignment: .leading)
                 Text(L.t("No history yet. Tidewatch saves every quota window as it runs, so the first bars appear within a few minutes."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
@@ -16,7 +76,7 @@ struct StatsView: View {
                     .padding(.vertical, 12)
             } else {
                 LazyVGrid(columns: columns, alignment: .leading) {
-                    Color.clear.frame(height: 1)
+                    picker
                     Text(L.t("5-hour windows · last 7 days"))
                     Text(L.t("Weekly"))
                 }
@@ -122,5 +182,112 @@ struct WindowBars: View {
 
     static func tooltip(_ c: WindowRecord) -> String {
         "\(formatter.string(from: c.start)) – \(formatter.string(from: c.resetsAt)): \(Int((c.peakUsed * 100).rounded()))%"
+    }
+}
+
+/// Tokens used per day over the last two weeks, from each agent's local logs.
+struct TokenStatsView: View {
+    @EnvironmentObject var store: Store
+    let picker: AnyView
+    private let columns = [GridItem(.fixed(150), spacing: 16), GridItem(.flexible(), spacing: 16), GridItem(.fixed(132))]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            LazyVGrid(columns: columns, alignment: .leading) {
+                picker
+                Text(L.t("Tokens per day · last 14 days"))
+                Text(L.t("Last 7 days"))
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.textMuted)
+            .padding(.horizontal, 12)
+
+            ForEach(AgentKind.allCases) { agent in
+                row(agent)
+                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+    }
+
+    private func row(_ agent: AgentKind) -> some View {
+        let series = store.tokens.series(agent, count: 14)
+        let week = store.tokens.week(agent)
+        let previous = store.tokens.week(agent, weeksBack: 1)
+        return LazyVGrid(columns: columns, alignment: .leading) {
+            HStack(spacing: 8) {
+                Monogram(agent: agent)
+                Text(agent.name).font(.system(size: 12, weight: .bold))
+            }
+
+            DayBars(series: series, color: agent.color)
+                .frame(height: 36)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(Fmt.tokens(week.total))
+                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                        .foregroundStyle(week.total == 0 ? Theme.textMuted : Theme.text)
+                    Text(L.t("tokens")).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+                }
+                Text(Self.comparison(week.total, previous.total))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .help(L.f("%1$@ cached · %2$@ input · %3$@ output",
+                      Fmt.tokens(week.cached), Fmt.tokens(week.input), Fmt.tokens(week.output)))
+        }
+        .padding(12)
+    }
+
+    /// "Prev 7d 72.8M · +12%"
+    static func comparison(_ now: Int, _ before: Int) -> String {
+        let base = L.f("Prev 7d %@", Fmt.tokens(before))
+        guard before > 0, now > 0 else { return base }
+        let change = Int((Double(now - before) / Double(before) * 100).rounded())
+        return base + " · " + (change >= 0 ? "+\(change)%" : "\(change)%")
+    }
+}
+
+/// One bar per day, oldest on the left. The earlier week is dimmed so the last 7 days stand out.
+struct DayBars: View {
+    let series: [(day: Date, tally: TokenTally)]
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let spacing: CGFloat = 3
+            let count = CGFloat(max(1, series.count))
+            let width = max(3, (geo.size.width - spacing * (count - 1)) / count)
+            let top = max(1, series.map(\.tally.total).max() ?? 1)
+            ZStack(alignment: .bottomLeading) {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Rectangle().fill(Theme.track).frame(height: 1)
+                }
+                HStack(alignment: .bottom, spacing: spacing) {
+                    ForEach(Array(series.enumerated()), id: \.offset) { i, d in
+                        let lastWeek = i >= series.count - 7
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(d.tally.total == 0 ? Theme.track : color.opacity(lastWeek ? 1 : 0.45))
+                            .frame(width: width,
+                                   height: d.tally.total == 0 ? 2 : max(2, geo.size.height * CGFloat(d.tally.total) / CGFloat(top)))
+                            .help(Self.tooltip(d.day, d.tally))
+                    }
+                }
+            }
+        }
+    }
+
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("EEEMMMd"); return f
+    }()
+
+    static func tooltip(_ day: Date, _ t: TokenTally) -> String {
+        L.f("%1$@: %2$@ tokens (%3$@ cached)", formatter.string(from: day), Fmt.tokens(t.total), Fmt.tokens(t.cached))
     }
 }

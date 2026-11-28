@@ -28,6 +28,9 @@ enum Snapshot {
                 write(framed(PopoverView(initialTab: tab), scheme).padding(32).background(backdrop),
                       store: store, scheme: scheme, to: outputDir + "/\(name)\(suffix).png")
             }
+            write(framed(PopoverView(initialTab: .stats).environment(\.statsModeOverride, .tokens), scheme)
+                    .padding(32).background(backdrop),
+                  store: store, scheme: scheme, to: outputDir + "/tokens\(suffix).png")
         }
         menuBar(to: outputDir + "/menubar.png")
     }
@@ -124,6 +127,28 @@ extension EnvironmentValues {
 // MARK: - Sample data (fictional)
 
 enum SampleData {
+    /// Two weeks of daily tokens with a believable rhythm: quiet weekends, busy weekdays.
+    static func tokens(now: Date = Date()) -> TokenUsage {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let millions: [AgentKind: [Double]] = [
+            .claude: [18, 26, 31, 4, 0, 22, 35, 41, 28, 9, 2, 38, 47, 33],
+            .codex: [6, 0, 9, 12, 3, 0, 4, 11, 14, 2, 0, 7, 9, 5],
+            .antigravity: [0, 2, 0, 1, 0, 0, 3, 5, 0, 4, 1, 0, 6, 2],
+        ]
+        var usage = TokenUsage()
+        for (agent, values) in millions {
+            var days: [Date: TokenTally] = [:]
+            for (i, m) in values.enumerated() where m > 0 {
+                let day = cal.date(byAdding: .day, value: i - (values.count - 1), to: today)!
+                let total = Int(m * 1_000_000)
+                days[day] = TokenTally(input: total / 20, cacheWrite: total / 20, cacheRead: total * 17 / 20, output: total / 20)
+            }
+            usage.days[agent] = days
+        }
+        return usage
+    }
+
     /// A plausible week: a few 5-hour windows a day with varied use, and weekly cycles.
     static func history(now: Date = Date()) -> [WindowRecord] {
         var out: [WindowRecord] = []

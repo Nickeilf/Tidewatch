@@ -12,6 +12,8 @@ final class Store: ObservableObject {
     @Published private(set) var loadingQuotas = false
     /// Past quota windows, for the Stats tab.
     @Published private(set) var history: [WindowRecord] = []
+    /// Tokens per agent per day from local logs, for the Stats tab.
+    @Published private(set) var tokens = TokenUsage()
 
     @Published var notifyLowQuota: Bool = UserDefaults.standard.object(forKey: "notifyLowQuota") as? Bool ?? true {
         didSet { UserDefaults.standard.set(notifyLowQuota, forKey: "notifyLowQuota") }
@@ -32,6 +34,7 @@ final class Store: ObservableObject {
         quotas = SampleData.quotas()
         threadsUpdatedAt = Date().addingTimeInterval(-3)
         history = SampleData.history()
+        tokens = SampleData.tokens()
     }
 
     init() {
@@ -48,12 +51,24 @@ final class Store: ObservableObject {
             await MainActor.run { self.history = all }
         }
         Task { await refreshQuotas() }
+        refreshTokens()
+        timers.append(Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshTokens() }
+        })
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshThreads() }
         })
         timers.append(Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.refreshQuotas() }
         })
+    }
+
+    /// Reads what the logs gained since last time, off the main thread.
+    func refreshTokens() {
+        Task.detached(priority: .utility) {
+            let usage = TokenScanner.shared.scan()
+            await MainActor.run { if self.tokens != usage { self.tokens = usage } }
+        }
     }
 
     // MARK: Derived values for the views

@@ -46,7 +46,7 @@ Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服�
 - 🟡 **等你处理时提醒**：通知里直接写明要你做什么，比如「Claude Code 需要你批准：运行 `npm test`」，或者 Agent 问你的问题。点通知直接跳到对应 App。
 - 📊 **5 小时和每周额度**：三家放在一张表里。
 - ⏱️ **匀速线**：一眼看出会不会在重置前用完。
-- 📈 **用量统计**：每个 5 小时窗口、每一周实际用掉了多少，看看自己有没有把额度用足。
+- 📈 **用量统计**：每个 5 小时窗口、每一周实际用掉了多少，看看自己有没有把额度用足；还有每天用了多少 token。
 - 📍 **有信息量的菜单栏图标**：每个 Agent 一根竖条，颜色跟它的 logo 一致，高度就是它正在跑的线程数。
 - 🌗 **浅色和深色**，跟随 macOS 外观，也可以手动指定。菜单栏图标跟随菜单栏本身的深浅。
 - 🌏 **中英文界面**，跟随 macOS 系统语言。
@@ -165,12 +165,21 @@ make dump      # 不开界面，直接打印读到的线程和额度
 - 竖线表示匀速使用时此刻应该剩多少。
 - 进度条停在竖线左边，说明用得偏快，提示会变成琥珀色「偏快」或红色「会先用完」。
 
-**统计页**：最近 7 天每个 5 小时窗口一根柱子，柱子高度是这个窗口的最高用量。
+**统计页**：左上角可以在**额度窗口**和 **Token** 之间切换。
+
+*额度窗口*：最近 7 天每个 5 小时窗口一根柱子，柱子高度是这个窗口的最高用量。
 - 柱子下面：一共几个窗口、平均用了多少、有几个用满了。
 - 右边：本周到目前为止用了多少，以及上周一共用了多少。
 - Codex 的历史会从它自己的日志里重建，所以马上就有数据。Claude Code 和 Antigravity 从 Tidewatch 开始运行的那一刻起开始积累。
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/stats-light.png"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></picture></p>
+
+*Token*：每个 Agent 最近 14 天每天用了多少 token，统计自它在这台 Mac 上的日志。
+- 最近 7 天的柱子是实色，再往前 7 天是浅色。
+- 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。鼠标悬停能看到缓存、输入、输出各占多少。
+- 大部分 token 是缓存读取，因为每次调用都会把之前的对话再读一遍。在别的电脑或网页上用的不会算进来。
+
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每天的 token 柱子和 7 天总量" width="560"></picture></p>
 
 **⚙️ 菜单**：立即刷新、分别开关两种通知、选择外观（跟随系统、浅色、深色）、退出。线程每 5 秒刷新，额度每 2 分钟刷新。
 
@@ -185,7 +194,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 - 🏠 **只在本地**：只读你用户目录下的文件，只运行各家自己的命令行工具。Tidewatch 本身不发任何网络请求。
 - 🔑 **不碰凭证**：不读 token，不读钥匙串，不读 API Key。
 - 📵 **不收集数据**：没有任何统计或上报。
-- 👀 **只读**：从不改动各家 Agent 的文件。它自己的用量历史存在一个小文件里：`~/.tidewatch/history.json`。
+- 👀 **只读**：从不改动各家 Agent 的文件。token 数从各家日志里读，只放在内存里。它自己的用量历史存在一个小文件里：`~/.tidewatch/history.json`。
 
 ## 🧰 常见问题
 

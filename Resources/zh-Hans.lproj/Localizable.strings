@@ -113,3 +113,14 @@
 "Match System" = "跟随系统";
 "Light" = "浅色";
 "Dark" = "深色";
+
+/* Stats: tokens */
+"Windows" = "额度窗口";
+"Tokens" = "Token";
+"Tokens per day · last 14 days" = "每天 Token · 最近 14 天";
+"Last 7 days" = "最近 7 天";
+"tokens" = "Token";
+"Prev 7d %@" = "前 7 天 %@";
+"%1$@ cached · %2$@ input · %3$@ output" = "缓存 %1$@ · 输入 %2$@ · 输出 %3$@";
+"%1$@: %2$@ tokens (%3$@ cached)" = "%1$@：%2$@ Token（缓存 %3$@）";
+"Counted from each agent's logs on this Mac" = "统计自本机各 Agent 的日志";

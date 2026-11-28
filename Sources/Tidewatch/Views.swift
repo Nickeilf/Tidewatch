@@ -574,6 +574,8 @@ struct WindowCell: View {
 
 struct Footer: View {
     @EnvironmentObject var store: Store
+    @AppStorage(StatsMode.key) private var statsMode = StatsMode.windows
+    @Environment(\.statsModeOverride) private var statsOverride
     let tab: Tab
 
     var body: some View {
@@ -582,6 +584,9 @@ struct Footer: View {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Text(updated(store.threadsUpdatedAt))
                 }
+                Spacer()
+            } else if tab == .stats, (statsOverride ?? statsMode) == .tokens {
+                Text(L.t("Counted from each agent's logs on this Mac"))
                 Spacer()
             } else if tab == .stats {
                 Text(L.t("Peak use of each window · saved locally"))
