@@ -1,0 +1,89 @@
+import XCTest
+@testable import AgentTracker
+
+final class ClaudeUsageTests: XCTestCase {
+    func testParsesSessionAndWeeklyLines() {
+        let text = """
+        You are currently using your subscription to power your Claude Code usage
+
+        Current session: 19% used · resets Nov 28 at 4:10am (Europe/London)
+        Current week (all models): 11% used · resets Nov 30 at 8pm (Europe/London)
+        Current week (Sonnet only): 40% used · resets Nov 30 at 8pm (Europe/London)
+        """
+        let g = ClaudeQuota.parse(text)
+        XCTAssertEqual(g.fiveHour?.remaining ?? 0, 0.81, accuracy: 0.001)
+        XCTAssertEqual(g.weekly?.remaining ?? 0, 0.89, accuracy: 0.001, "prefers the all-models line")
+        XCTAssertNotNil(g.fiveHour?.resetsAt)
+    }
+
+    func testResetDateUsesGivenTimeZone() throws {
+        let d = try XCTUnwrap(ClaudeQuota.resetDate("Nov 30 at 8pm", zone: "Europe/London"))
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/London")!
+        let c = cal.dateComponents([.month, .day, .hour, .minute], from: d)
+        XCTAssertEqual([c.month, c.day, c.hour, c.minute], [11, 30, 20, 0])
+    }
+
+    func testTimeOnlyResetIsInTheFuture() throws {
+        let d = try XCTUnwrap(ClaudeQuota.resetDate("4:10am", zone: nil))
+        XCTAssertGreaterThan(d, Date())
+        XCTAssertLessThan(d.timeIntervalSinceNow, 86400 + 60)
+    }
+
+    func testUnrecognisedTextYieldsNoWindows() {
+        let g = ClaudeQuota.parse("Usage is not available for API key accounts")
+        XCTAssertNil(g.fiveHour)
+        XCTAssertNil(g.weekly)
+    }
+}
+
+final class PlanTests: XCTestCase {
+    func testAdvanceMovesToNextPendingStep() {
+        var plan = Activity.Plan()
+        plan.replace([("Look around", "in_progress"), ("Build", "pending"), ("Test", "pending")])
+        XCTAssertEqual(plan.current, "Look around")
+        plan.advance()
+        XCTAssertEqual(plan.current, "Build")
+        plan.mark(done: [2], start: 3)
+        XCTAssertEqual(plan.current, "Test")
+        plan.finish()
+        XCTAssertNil(plan.current)
+    }
+}
+
+final class TextTests: XCTestCase {
+    func testFirstSentenceStopsAtPunctuation() {
+        XCTAssertEqual(Phrase.firstSentence("**Data formats look good.** Next I'll write code."), "Data formats look good")
+        XCTAssertEqual(Phrase.firstSentence("界面改好了。接下来写代码"), "界面改好了")
+        XCTAssertNil(Phrase.firstSentence("   "))
+    }
+
+    func testActivityLineJoinsStepAndAction() {
+        XCTAssertEqual(Activity(step: "Build", narrative: "ignored", action: "Run tests").line, "Build · Run tests")
+        XCTAssertEqual(Activity(step: nil, narrative: "Checking logs", action: nil).line, "Checking logs")
+        XCTAssertEqual(Activity(step: nil, narrative: nil, action: "编辑 a.swift").line, "编辑 a.swift")
+    }
+
+    func testClaudeToolDescriptions() {
+        XCTAssertEqual(ClaudeThreads.describeTool("Bash", ["command": "make", "description": "Build the app"], cwd: nil), "Build the app")
+        XCTAssertEqual(ClaudeThreads.describeTool("Edit", ["file_path": "/x/y/Views.swift"], cwd: nil), "编辑 Views.swift")
+        XCTAssertNil(ClaudeThreads.describeTool("mcp__ccd_turn__wrap_up", [:], cwd: nil), "bookkeeping tools are skipped")
+    }
+}
+
+final class QuotaWindowTests: XCTestCase {
+    func testPaceAndFlags() {
+        let w = QuotaWindow(remaining: 0.1, resetsAt: Date().addingTimeInterval(2.5 * 3600), windowSeconds: 5 * 3600)
+        XCTAssertEqual(w.pace ?? 0, 0.5, accuracy: 0.01)
+        XCTAssertTrue(w.isLow)
+        XCTAssertTrue(w.isFast)
+        let unused = QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 3600, unused: true)
+        XCTAssertNil(unused.pace)
+        XCTAssertFalse(unused.isLow)
+    }
+
+    func testSQLiteTimestampParsing() {
+        XCTAssertNotNil(Fmt.parseISO("2026-11-27 23:30:08.44006+00:00"))
+        XCTAssertNotNil(Fmt.parseISO("2026-11-28T04:27:45Z"))
+    }
+}

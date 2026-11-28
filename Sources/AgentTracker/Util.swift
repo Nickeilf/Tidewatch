@@ -1,0 +1,241 @@
+import Foundation
+import SQLite3
+import SwiftUI
+
+// MARK: - Colors from the design
+
+enum Theme {
+    static let surface = Color(hex: 0x1C1C1F)
+    static let panel = Color(hex: 0x242428)
+    static let control = Color(hex: 0x2A2A2E)
+    static let controlOn = Color(hex: 0x45454C)
+    static let hairline = Color(hex: 0x2E2E33)
+    static let track = Color(hex: 0x3A3A40)
+    static let text = Color(hex: 0xF2F2F4)
+    static let textLabel = Color(hex: 0xC8C8CE)
+    static let textSecondary = Color(hex: 0xA1A1AA)
+    static let textMuted = Color(hex: 0x8E8E96)
+    static let green = Color(hex: 0x5BD68C)
+    static let amber = Color(hex: 0xF5B544)
+    static let amberRow = Color(hex: 0x2A2517)
+    static let red = Color(hex: 0xFF7A6B)
+    static let redText = Color(hex: 0xFF9A8E)
+    static let redBorder = Color(hex: 0x6B3A34)
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255,
+                  opacity: 1)
+    }
+}
+
+// MARK: - Paths
+
+enum Paths {
+    static let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+    static func expand(_ p: String) -> String { p.hasPrefix("~") ? home + p.dropFirst() : p }
+
+    /// GUI apps start with a minimal PATH, so look in the usual install locations.
+    static let searchDirs = [
+        "~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "~/.npm-global/bin", "~/.bun/bin", "/usr/bin",
+    ].map(expand)
+
+    static func executable(_ name: String) -> String? {
+        for dir in searchDirs {
+            let p = dir + "/" + name
+            if FileManager.default.isExecutableFile(atPath: p) { return p }
+        }
+        return nil
+    }
+
+    static var childEnvironment: [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = (searchDirs + [env["PATH"] ?? ""]).joined(separator: ":")
+        return env
+    }
+
+    static func modDate(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+}
+
+// MARK: - Running child processes
+
+enum Shell {
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    /// Runs a command and returns stdout. Writes `input` to stdin, then keeps reading
+    /// until `until` matches the output so far (then stops the process), the process exits, or the timeout.
+    static func run(_ exe: String, _ args: [String], input: String? = nil,
+                    timeout: TimeInterval = 30, until: ((String) -> Bool)? = nil) async throws -> String {
+        try await withCheckedThrowingContinuation { cont in
+            DispatchQueue.global(qos: .utility).async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: exe)
+                p.arguments = args
+                p.environment = Paths.childEnvironment
+                p.currentDirectoryURL = URL(fileURLWithPath: NSTemporaryDirectory())
+                let out = Pipe(), inp = Pipe()
+                p.standardOutput = out
+                p.standardError = FileHandle.nullDevice
+                p.standardInput = inp
+                do { try p.run() } catch {
+                    cont.resume(throwing: Failure(description: "无法启动 \(exe)"))
+                    return
+                }
+                if let input { inp.fileHandleForWriting.write(Data(input.utf8)) }
+                // Reads below block, so a watchdog ends a silent process at the deadline (EOF unblocks the loop).
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
+
+                var data = Data()
+                let deadline = Date().addingTimeInterval(timeout)
+                let reader = out.fileHandleForReading
+                var matched = false
+                while Date() < deadline {
+                    let chunk = reader.availableData
+                    if chunk.isEmpty { break } // EOF
+                    data.append(chunk)
+                    if let until, until(String(decoding: data, as: UTF8.self)) { matched = true; break }
+                }
+                try? inp.fileHandleForWriting.close()
+                if p.isRunning { p.terminate() }
+                let text = String(decoding: data, as: UTF8.self)
+                if until != nil && !matched {
+                    cont.resume(throwing: Failure(description: "\(URL(fileURLWithPath: exe).lastPathComponent) 没有返回结果"))
+                } else {
+                    cont.resume(returning: text)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Reading large log files
+
+enum FileTail {
+    /// Last `bytes` of a file, split into complete lines.
+    static func lines(_ path: String, bytes: Int = 256 * 1024) -> [String] {
+        guard let h = FileHandle(forReadingAtPath: path) else { return [] }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        let start = size > UInt64(bytes) ? size - UInt64(bytes) : 0
+        try? h.seek(toOffset: start)
+        let data = (try? h.readToEnd()) ?? Data()
+        var parts = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true)
+        if start > 0, !parts.isEmpty { parts.removeFirst() } // partial first line
+        return parts.map(String.init)
+    }
+
+    static func firstLine(_ path: String, maxBytes: Int = 64 * 1024) -> String? {
+        guard let h = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? h.close() }
+        let data = (try? h.read(upToCount: maxBytes)) ?? Data()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").first.map(String.init)
+    }
+
+    static func json(_ line: String) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
+    }
+}
+
+// MARK: - Read-only SQLite
+
+enum SQLiteReader {
+    /// Runs a query and returns rows as column-name → string maps.
+    /// Opens the live database read-only; if that fails (e.g. WAL locking), queries a temporary copy.
+    static func query(_ path: String, _ sql: String) -> [[String: String]] {
+        if let rows = run(path, sql) { return rows }
+        let tmp = NSTemporaryDirectory() + "agenttracker-" + UUID().uuidString
+        try? FileManager.default.createDirectory(atPath: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: tmp) }
+        let base = tmp + "/db.sqlite"
+        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: path + suffix) {
+            try? FileManager.default.copyItem(atPath: path + suffix, toPath: base + suffix)
+        }
+        return run(base, sql) ?? []
+    }
+
+    private static func run(_ path: String, _ sql: String) -> [[String: String]]? {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            sqlite3_close(db); return nil
+        }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 500)
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        var rows: [[String: String]] = []
+        while true {
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_DONE { break }
+            guard rc == SQLITE_ROW else { return nil }
+            var row: [String: String] = [:]
+            for i in 0..<sqlite3_column_count(stmt) {
+                let name = String(cString: sqlite3_column_name(stmt, i))
+                if let c = sqlite3_column_text(stmt, i) { row[name] = String(cString: c) }
+            }
+            rows.append(row)
+        }
+        return rows
+    }
+}
+
+// MARK: - Dates and text
+
+enum Fmt {
+    private static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    private static let isoPlain = ISO8601DateFormatter()
+
+    static func parseISO(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        if let d = iso.date(from: s) ?? isoPlain.date(from: s) { return d }
+        // SQLite style: "2026-11-27 23:30:08.44006+00:00"
+        var t = s.replacingOccurrences(of: " ", with: "T")
+        if let r = t.range(of: #"\.\d+"#, options: .regularExpression) { t.removeSubrange(r) }
+        return isoPlain.date(from: t)
+    }
+
+    /// "12m", "1h05m", "3d"
+    static func short(_ interval: TimeInterval) -> String {
+        let m = max(0, Int(interval / 60))
+        if m < 60 { return "\(m)m" }
+        if m < 60 * 24 { return String(format: "%dh%02dm", m / 60, m % 60) }
+        return "\(m / 1440)d"
+    }
+
+    private static let weekday: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "EEE HH:mm"; return f
+    }()
+
+    /// Reset time shown relative when soon, otherwise as weekday + time.
+    static func reset(_ date: Date?) -> String {
+        guard let date else { return "" }
+        let left = date.timeIntervalSinceNow
+        if left <= 0 { return "已重置" }
+        if left < 24 * 3600 { return short(left) + " 后重置" }
+        return weekday.string(from: date) + " 重置"
+    }
+
+    static func oneLine(_ s: String, max: Int = 120) -> String {
+        let line = s.split(whereSeparator: \.isNewline).first.map(String.init) ?? s
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.count > max ? String(trimmed.prefix(max)) + "…" : trimmed
+    }
+
+    /// Shortens a path relative to the working directory or home.
+    static func path(_ p: String, cwd: String?) -> String {
+        if let cwd, p.hasPrefix(cwd + "/") { return String(p.dropFirst(cwd.count + 1)) }
+        if p.hasPrefix(Paths.home) { return "~" + p.dropFirst(Paths.home.count) }
+        return p
+    }
+}

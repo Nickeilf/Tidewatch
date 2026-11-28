@@ -1,0 +1,477 @@
+import Foundation
+
+/// Finished threads stay in the list this long, then drop off.
+let recentWindow: TimeInterval = 30 * 60
+
+// MARK: - Activity text
+
+/// What a thread is doing, assembled from three kinds of evidence in its log.
+struct Activity {
+    /// The step marked in progress in the agent's own plan / task list.
+    var step: String?
+    /// The latest thing the agent said or summarised mid-turn (commentary, thinking summary).
+    var narrative: String?
+    /// The latest concrete action (a command with its description, a file edit, a search).
+    var action: String?
+
+    /// One line for the row: the step (or narrative), then the action.
+    var line: String {
+        let head = step ?? narrative
+        switch (head, action) {
+        case let (h?, a?) where !a.isEmpty: return h + " · " + a
+        case let (h?, _): return h
+        case let (nil, a?): return a
+        default: return ""
+        }
+    }
+
+    /// Plan state rebuilt from plan tool calls, in order.
+    struct Plan {
+        var items: [(text: String, status: String)] = []
+        var current: String? { items.first { $0.status == "in_progress" }?.text }
+
+        mutating func replace(_ new: [(String, String)]) { items = new.map { (text: $0.0, status: $0.1) } }
+
+        /// update_plan's {"advance": true}: finish the current step, start the next pending one.
+        mutating func advance() {
+            if let i = items.firstIndex(where: { $0.status == "in_progress" }) { items[i].status = "completed" }
+            if let j = items.firstIndex(where: { $0.status == "pending" }) { items[j].status = "in_progress" }
+        }
+
+        /// update_plan's {"done": [n], "start": m} with 1-based indexes.
+        mutating func mark(done: [Int], start: Int?) {
+            for n in done where items.indices.contains(n - 1) { items[n - 1].status = "completed" }
+            if let s = start, items.indices.contains(s - 1) {
+                for i in items.indices where items[i].status == "in_progress" { items[i].status = "completed" }
+                items[s - 1].status = "in_progress"
+            }
+        }
+
+        mutating func finish() { for i in items.indices { items[i].status = "completed" } }
+    }
+}
+
+enum Phrase {
+    /// First sentence, cleaned of markdown emphasis, capped in length.
+    static func firstSentence(_ s: String, max: Int = 60) -> String? {
+        var t = s.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        if let line = t.split(whereSeparator: \.isNewline).first { t = String(line) }
+        for sep in ["。", "！", "？", ". ", "! ", "? ", "：", ": "] {
+            if let r = t.range(of: sep), t.distance(from: t.startIndex, to: r.lowerBound) >= 4 {
+                t = String(t[..<r.lowerBound]); break
+            }
+        }
+        t = t.trimmingCharacters(in: .whitespaces)
+        return t.count > max ? String(t.prefix(max)) + "…" : t
+    }
+}
+
+/// Re-parsing a large log every few seconds is wasteful, so results are kept until the file grows.
+final class ParseCache<Value> {
+    private var store: [String: (size: UInt64, value: Value)] = [:]
+    private let lock = NSLock()
+
+    func value(for path: String, compute: () -> Value) -> Value {
+        let size = ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber)?.uint64Value ?? 0
+        lock.lock()
+        if let hit = store[path], hit.size == size { lock.unlock(); return hit.value }
+        lock.unlock()
+        let v = compute()
+        lock.lock(); store[path] = (size, v); lock.unlock()
+        return v
+    }
+}
+
+// MARK: - Claude Code
+// ~/.claude/sessions/<pid>.json describes each running Claude Code process (status idle / busy / waiting).
+// The transcript ~/.claude/projects/<encoded cwd>/<sessionId>.jsonl tells what it is doing.
+// Thinking is stored without its text, so activity comes from the task list, mid-turn text and tool calls.
+
+enum ClaudeThreads {
+    static let sessionsDir = Paths.home + "/.claude/sessions"
+    static let projectsDir = Paths.home + "/.claude/projects"
+
+    struct Parsed {
+        var running = Activity()
+        var waitingAction: String?
+        var finalText: String?
+    }
+
+    private static let cache = ParseCache<Parsed>()
+
+    static func read() -> [AgentThread] {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: sessionsDir)) ?? []
+        var result: [AgentThread] = []
+        for f in files where f.hasSuffix(".json") {
+            guard let data = FileManager.default.contents(atPath: sessionsDir + "/" + f),
+                  let s = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let pid = (s["pid"] as? NSNumber)?.int32Value, kill(pid, 0) == 0,
+                  let sessionId = s["sessionId"] as? String else { continue }
+
+            let raw = (s["status"] as? String ?? "").lowercased()
+            let waitingFor = s["waitingFor"]
+            let changed = ((s["statusUpdatedAt"] ?? s["updatedAt"]) as? NSNumber)
+                .map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
+
+            let status: ThreadStatus
+            if (waitingFor != nil && !(waitingFor is NSNull)) || ["waiting", "requires_action", "blocked"].contains(raw) {
+                status = .waiting
+            } else if ["busy", "running", "working"].contains(raw) {
+                status = .running
+            } else {
+                guard Date().timeIntervalSince(changed) < recentWindow else { continue }
+                status = .done
+            }
+
+            let cwd = s["cwd"] as? String
+            let title = (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Claude Code"
+
+            var activity = ""
+            if let path = transcriptPath(sessionId: sessionId, cwd: cwd) {
+                let p = cache.value(for: path) { parse(path, cwd: cwd) }
+                switch status {
+                case .running: activity = p.running.line
+                case .waiting: activity = "想要" + (p.waitingAction ?? p.running.action ?? "继续")
+                case .done: activity = p.finalText ?? p.running.line
+                }
+            }
+            result.append(AgentThread(id: "cc-" + sessionId, agent: .claude, title: title,
+                                      activity: activity, status: status, since: changed, cwd: cwd))
+        }
+        return result
+    }
+
+    private static func transcriptPath(sessionId: String, cwd: String?) -> String? {
+        if let cwd {
+            let encoded = String(cwd.map { $0.isLetter || $0.isNumber ? $0 : "-" })
+            let p = "\(projectsDir)/\(encoded)/\(sessionId).jsonl"
+            if FileManager.default.fileExists(atPath: p) { return p }
+        }
+        let dirs = (try? FileManager.default.contentsOfDirectory(atPath: projectsDir)) ?? []
+        return dirs.map { "\(projectsDir)/\($0)/\(sessionId).jsonl" }.first { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    /// Walks the end of the transcript in order, tracking the plan, the latest commentary and the latest action.
+    static func parse(_ path: String, cwd: String?) -> Parsed {
+        var plan = Activity.Plan()
+        var narrative: String?, action: String?, lastTool: String?, finalText: String?
+
+        for line in FileTail.lines(path, bytes: 768 * 1024) {
+            guard let obj = FileTail.json(line), obj["isSidechain"] as? Bool != true,
+                  let message = obj["message"] as? [String: Any] else { continue }
+            let type = obj["type"] as? String
+
+            if type == "user" {
+                // A typed prompt starts a new turn; tool results don't.
+                let isPrompt = message["content"] is String
+                    || ((message["content"] as? [[String: Any]])?.contains { $0["type"] as? String == "text" } ?? false)
+                if isPrompt, obj["isMeta"] as? Bool != true {
+                    narrative = nil; action = nil; finalText = nil
+                }
+                continue
+            }
+            guard type == "assistant", let content = message["content"] as? [[String: Any]] else { continue }
+            for block in content {
+                switch block["type"] as? String {
+                case "text":
+                    if let t = block["text"] as? String, let s = Phrase.firstSentence(t) { narrative = s; finalText = Fmt.oneLine(t) }
+                case "tool_use":
+                    let name = block["name"] as? String ?? ""
+                    let input = block["input"] as? [String: Any] ?? [:]
+                    if updatePlan(&plan, name: name, input: input) { continue }
+                    if let a = describeTool(name, input, cwd: cwd) { action = a; lastTool = a }
+                default: break
+                }
+            }
+        }
+        var running = Activity(step: plan.current, narrative: narrative, action: action)
+        if running.step == nil && running.narrative == nil && running.action == nil { running.action = lastTool }
+        return Parsed(running: running, waitingAction: lastTool, finalText: finalText)
+    }
+
+    /// Applies TodoWrite and the desktop app's update_plan / wrap_up to the plan. Returns true if handled.
+    private static func updatePlan(_ plan: inout Activity.Plan, name: String, input: [String: Any]) -> Bool {
+        if name == "TodoWrite", let todos = input["todos"] as? [[String: Any]] {
+            plan.replace(todos.map { (($0["activeForm"] ?? $0["content"]) as? String ?? "", $0["status"] as? String ?? "") })
+            return true
+        }
+        if name.hasSuffix("__update_plan") {
+            if let items = input["items"] as? [[String: Any]] {
+                plan.replace(items.map { ($0["content"] as? String ?? "", $0["status"] as? String ?? "") })
+            }
+            if input["advance"] as? Bool == true { plan.advance() }
+            let done = (input["done"] as? [NSNumber])?.map(\.intValue) ?? []
+            let start = (input["start"] as? NSNumber)?.intValue
+            if !done.isEmpty || start != nil { plan.mark(done: done, start: start) }
+            return true
+        }
+        if name.hasSuffix("__wrap_up") { plan.finish(); return true }
+        return false
+    }
+
+    /// A short phrase for a tool call, or nil for bookkeeping tools that say nothing about the work.
+    static func describeTool(_ name: String, _ input: [String: Any], cwd: String?) -> String? {
+        func str(_ k: String) -> String? { (input[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        func file(_ k: String) -> String { str(k).map { URL(fileURLWithPath: $0).lastPathComponent } ?? "" }
+        switch name {
+        case "Bash":
+            if let d = str("description") { return Fmt.oneLine(d, max: 70) }
+            return "运行 " + Fmt.oneLine(str("command") ?? "", max: 60)
+        case "Edit", "MultiEdit", "Write", "NotebookEdit": return "编辑 " + file("file_path")
+        case "Read": return "读取 " + file("file_path")
+        case "Grep", "Glob": return "搜索 " + (str("pattern") ?? "")
+        case "WebFetch": return "读网页"
+        case "WebSearch": return "搜索网页 " + (str("query") ?? "")
+        case "Task", "Agent": return "子任务：" + (str("description") ?? "")
+        case "Skill": return "加载技能 " + (str("skill") ?? "")
+        case "ToolSearch", "TodoWrite", "AskUserQuestion", "ExitPlanMode", "EnterPlanMode": return nil
+        default: break
+        }
+        if name.hasPrefix("mcp__ccd_") || name.hasPrefix("mcp__visualize__read_me") { return nil }
+        if name.hasPrefix("mcp__Claude_Browser__") || name.hasPrefix("mcp__claude-in-chrome__") { return "操作浏览器" }
+        if name == "Artifact" { return "发布页面" }
+        let short = name.split(separator: "__").last.map(String.init) ?? name
+        return "调用 " + short
+    }
+}
+
+// MARK: - Codex
+// ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl: one file per thread. A turn is running between
+// event_msg task_started and task_complete / turn_aborted. Tool calls carry a human `title`, the agent
+// posts commentary mid-turn (AgentMessage), and update_plan holds its step list. Reasoning is encrypted.
+
+enum CodexThreads {
+    static let sessionsDir = Paths.home + "/.codex/sessions"
+    static let indexPath = Paths.home + "/.codex/session_index.jsonl"
+
+    private static var nameCache: (date: Date, names: [String: String])?
+    private static let cache = ParseCache<AgentThread?>()
+
+    static func read() -> [AgentThread] {
+        let cutoff = Date().addingTimeInterval(-6 * 3600)
+        var files: [(String, Date)] = []
+        // Only the last two day folders can hold threads active in the past few hours.
+        for day in [Date(), Date().addingTimeInterval(-86400)] {
+            let c = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            let dir = String(format: "%@/%04d/%02d/%02d", sessionsDir, c.year!, c.month!, c.day!)
+            for f in (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? [] where f.hasSuffix(".jsonl") {
+                let p = dir + "/" + f
+                if let m = Paths.modDate(p), m > cutoff { files.append((p, m)) }
+            }
+        }
+        let names = threadNames()
+        return files.compactMap { file in
+            // Status depends on the clock as well as the file, so re-check the age windows on cached results.
+            guard var t = cache.value(for: file.0, compute: { parse(file.0, modified: file.1, names: names) }) else { return nil }
+            if let n = names[String(t.id.dropFirst(3))] { t.title = n }
+            if t.status == .done, Date().timeIntervalSince(t.since) > recentWindow { return nil }
+            if t.status != .done, Date().timeIntervalSince(file.1) > 3600 { return nil }
+            return t
+        }
+    }
+
+    private static func threadNames() -> [String: String] {
+        let mod = Paths.modDate(indexPath) ?? .distantPast
+        if let c = nameCache, c.date == mod { return c.names }
+        var names: [String: String] = [:]
+        if let text = try? String(contentsOfFile: indexPath, encoding: .utf8) {
+            for line in text.split(separator: "\n") {
+                if let o = FileTail.json(String(line)), let id = o["id"] as? String, let n = o["thread_name"] as? String {
+                    names[id] = n
+                }
+            }
+        }
+        nameCache = (mod, names)
+        return names
+    }
+
+    private static func parse(_ path: String, modified: Date, names: [String: String]) -> AgentThread? {
+        guard let head = FileTail.firstLine(path).flatMap(FileTail.json),
+              let meta = head["payload"] as? [String: Any],
+              let id = (meta["id"] ?? meta["session_id"]) as? String else { return nil }
+        let cwd = meta["cwd"] as? String
+
+        var started: Date?, finished: Date?, waitingSince: Date?
+        var plan = Activity.Plan()
+        var narrative: String?, action: String?, lastMessage = "", firstUser = ""
+        for line in FileTail.lines(path, bytes: 512 * 1024) {
+            guard let o = FileTail.json(line), let p = o["payload"] as? [String: Any] else { continue }
+            let ts = Fmt.parseISO(o["timestamp"] as? String) ?? modified
+            let kind = p["type"] as? String ?? ""
+            switch (o["type"] as? String ?? "", kind) {
+            case ("event_msg", "task_started"):
+                started = ts; finished = nil; waitingSince = nil; narrative = nil; action = nil
+            case ("event_msg", "task_complete"), ("event_msg", "turn_aborted"):
+                finished = ts; waitingSince = nil
+                if let m = p["last_agent_message"] as? String, !m.isEmpty { lastMessage = Fmt.oneLine(m) }
+            case ("event_msg", let k) where k.contains("approval_request"):
+                waitingSince = ts
+            case ("event_msg", "item_completed"):
+                if let item = p["item"] as? [String: Any], item["type"] as? String == "AgentMessage", finished == nil {
+                    let text = (item["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined() ?? ""
+                    if let s = Phrase.firstSentence(text) { narrative = s }
+                }
+            case ("response_item", "function_call"), ("response_item", "custom_tool_call"), ("response_item", "local_shell_call"):
+                if (p["name"] as? String) == "update_plan" {
+                    if let args = (p["arguments"] as? String).flatMap(FileTail.json), let steps = args["plan"] as? [[String: Any]] {
+                        plan.replace(steps.map { ($0["step"] as? String ?? "", $0["status"] as? String ?? "") })
+                    }
+                } else if let a = describeCall(p, cwd: cwd) {
+                    action = a
+                }
+                waitingSince = nil
+            case ("response_item", "message"):
+                let text = ((p["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()) ?? ""
+                if p["role"] as? String == "user", firstUser.isEmpty, !text.hasPrefix("<") { firstUser = Fmt.oneLine(text, max: 40) }
+            default: break
+            }
+        }
+
+        let status: ThreadStatus, since: Date, activity: String
+        let current = Activity(step: plan.current, narrative: narrative, action: action)
+        if let finished {
+            status = .done; since = finished
+            activity = lastMessage.isEmpty ? current.line : lastMessage
+        } else if let started {
+            status = waitingSince != nil ? .waiting : .running
+            since = started
+            activity = status == .waiting ? "等你批准：" + (action ?? "") : current.line
+        } else {
+            return nil
+        }
+        let title = names[id] ?? (firstUser.isEmpty ? (cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Codex") : firstUser)
+        return AgentThread(id: "cx-" + id, agent: .codex, title: title, activity: activity,
+                           status: status, since: since, cwd: cwd)
+    }
+
+    private static func describeCall(_ p: [String: Any], cwd: String?) -> String? {
+        let name = p["name"] as? String ?? "shell"
+        var args: [String: Any] = [:]
+        if let s = p["arguments"] as? String, let o = FileTail.json(s) { args = o }
+        if let a = p["action"] as? [String: Any] { args = a }
+        let input = p["input"] as? String ?? ""
+
+        // Most Codex tools carry a short human title written by the model.
+        if let title = args["title"] as? String, !title.isEmpty { return Fmt.oneLine(title, max: 70) }
+        if let title = firstMatch(#"title\s*:\s*"((?:[^"\\]|\\.)+)""#, in: input) { return Fmt.oneLine(title, max: 70) }
+
+        if let cmd = args["cmd"] as? String ?? args["command"] as? String { return "运行 " + Fmt.oneLine(cmd, max: 60) }
+        if let parts = args["command"] as? [String] {
+            let joined = parts.count >= 3 && parts[1] == "-lc" ? parts[2] : parts.joined(separator: " ")
+            return "运行 " + Fmt.oneLine(joined, max: 60)
+        }
+        if let cmd = firstMatch(#"cmd\s*:\s*"((?:[^"\\]|\\.)+)""#, in: input) { return "运行 " + Fmt.oneLine(cmd, max: 60) }
+        if name == "apply_patch" || input.contains("*** Begin Patch") {
+            let file = input.split(separator: "\n").first { $0.hasPrefix("*** Update File:") || $0.hasPrefix("*** Add File:") }
+                .map { String($0.split(separator: ":", maxSplits: 1).last ?? "").trimmingCharacters(in: .whitespaces) }
+            return "编辑 " + (file.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "文件")
+        }
+        if name.contains("search") || name.contains("web") { return "查资料" }
+        return "调用 " + name
+    }
+
+    private static func firstMatch(_ pattern: String, in s: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let r = Range(m.range(at: 1), in: s) else { return nil }
+        return String(s[r])
+    }
+}
+
+// MARK: - Antigravity
+// Both the Antigravity app and the agy CLI keep a conversation_summaries.db with a title and
+// a run status (CASCADE_RUN_STATUS_RUNNING / BUSY / CANCELING / IDLE) per conversation.
+// Each conversation's brain/<id>/.system_generated/logs/transcript.jsonl holds readable thinking summaries.
+
+enum AntigravityThreads {
+    static let roots = [Paths.home + "/.gemini/antigravity", Paths.home + "/.gemini/antigravity-cli"]
+    private static let cache = ParseCache<Activity>()
+
+    static func read() -> [AgentThread] {
+        var seen = Set<String>()
+        var result: [AgentThread] = []
+        for root in roots {
+            let db = root + "/conversation_summaries.db"
+            guard FileManager.default.fileExists(atPath: db) else { continue }
+            let rows = SQLiteReader.query(db, """
+                SELECT conversation_id, title, preview, step_count, last_modified_time, last_user_input_time,
+                       workspace_uris, status, killed
+                FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 30
+                """)
+            for r in rows {
+                guard let id = r["conversation_id"], !seen.contains(id), r["killed"] != "1" else { continue }
+                seen.insert(id)
+                let raw = r["status"] ?? ""
+                let modified = Fmt.parseISO(r["last_modified_time"]) ?? .distantPast
+                let status: ThreadStatus, since: Date
+                if raw.hasSuffix("RUNNING") || raw.hasSuffix("BUSY") || raw.hasSuffix("CANCELING") {
+                    status = .running
+                    since = Fmt.parseISO(r["last_user_input_time"]) ?? modified
+                } else {
+                    guard Date().timeIntervalSince(modified) < recentWindow else { continue }
+                    status = .done; since = modified
+                }
+                let workspace = workspacePath(r["workspace_uris"])
+                let title = [r["title"], r["preview"]].compactMap { $0 }.first { !$0.isEmpty }.map { Fmt.oneLine($0, max: 60) }
+                    ?? workspace.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Antigravity 对话"
+
+                let transcript = "\(root)/brain/\(id)/.system_generated/logs/transcript.jsonl"
+                let act = FileManager.default.fileExists(atPath: transcript)
+                    ? cache.value(for: transcript) { parse(transcript) } : Activity()
+                var activity = act.line
+                if activity.isEmpty {
+                    activity = "第 \(r["step_count"] ?? "0") 步"
+                    if let workspace { activity += " · " + Fmt.path(workspace, cwd: nil) }
+                }
+                result.append(AgentThread(id: "ag-" + id, agent: .antigravity, title: title, activity: activity,
+                                          status: status, since: since, cwd: workspace))
+            }
+        }
+        return result
+    }
+
+    /// Latest thinking summary and tool call of the current turn.
+    private static func parse(_ path: String) -> Activity {
+        var act = Activity()
+        for line in FileTail.lines(path, bytes: 512 * 1024) {
+            guard let o = FileTail.json(line) else { continue }
+            switch o["type"] as? String {
+            case "USER_INPUT":
+                act = Activity()
+            case "PLANNER_RESPONSE":
+                if let t = o["thinking"] as? String, let s = Phrase.firstSentence(t) { act.narrative = s }
+                if let calls = o["tool_calls"] as? [[String: Any]], let last = calls.last {
+                    act.action = describe(last["name"] as? String ?? "", last["args"] as? [String: Any] ?? [:])
+                }
+            default: break
+            }
+        }
+        return act
+    }
+
+    private static func describe(_ name: String, _ args: [String: Any]) -> String {
+        func arg(_ k: String) -> String {
+            (args[k] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
+        }
+        switch name {
+        case "run_command": return "运行 " + Fmt.oneLine(arg("CommandLine").isEmpty ? arg("command") : arg("CommandLine"), max: 60)
+        case "read_file", "view_file": return "读取 " + URL(fileURLWithPath: arg("Path").isEmpty ? arg("AbsolutePath") : arg("Path")).lastPathComponent
+        case "search_web": return "搜索网页"
+        case "write_to_file", "replace_file_content", "multi_replace_file_content", "edit_file":
+            let f = ["TargetFile", "Path", "AbsolutePath"].map(arg).first { !$0.isEmpty } ?? ""
+            return "编辑 " + URL(fileURLWithPath: f).lastPathComponent
+        case "grep_search", "find_by_name", "codebase_search": return "搜索代码"
+        case let n where n.hasPrefix("browser"): return "操作浏览器"
+        default: return "调用 " + name
+        }
+    }
+
+    private static func workspacePath(_ json: String?) -> String? {
+        guard let json, let arr = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String],
+              let first = arr.first, let url = URL(string: first) else { return nil }
+        return url.path
+    }
+}

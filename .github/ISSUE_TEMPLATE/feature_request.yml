@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement or a new agent to support.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to see?
+      description: Describe the problem first, then the change you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where would the data come from?
+      description: For a new agent or field, the local file or CLI command that exposes it, if you know.

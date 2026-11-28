@@ -1,0 +1,93 @@
+import AppKit
+import SwiftUI
+
+/// `AgentTracker --snapshot <dir>` renders the popover with built-in sample data to PNG files.
+/// Used for the README screenshots, so they never contain anyone's real sessions.
+enum Snapshot {
+    @MainActor
+    static func run(outputDir: String) {
+        let store = Store(sample: ())
+        try? FileManager.default.createDirectory(atPath: outputDir, withIntermediateDirectories: true)
+
+        let pair = HStack(alignment: .top, spacing: 32) {
+            framed(PopoverView(initialTab: .activity))
+            framed(PopoverView(initialTab: .quota))
+        }
+        .padding(40)
+        .background(Color(hex: 0x0F1115))
+
+        write(pair, store: store, to: outputDir + "/screenshot.png")
+        write(framed(PopoverView(initialTab: .activity)).padding(32).background(Color(hex: 0x0F1115)),
+              store: store, to: outputDir + "/activity.png")
+        write(framed(PopoverView(initialTab: .quota)).padding(32).background(Color(hex: 0x0F1115)),
+              store: store, to: outputDir + "/quota.png")
+    }
+
+    private static func framed<V: View>(_ v: V) -> some View {
+        v.clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0x34343A)))
+            .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+    }
+
+    @MainActor
+    private static func write<V: View>(_ view: V, store: Store, to path: String) {
+        let renderer = ImageRenderer(content: view.environmentObject(store).environment(\.isSnapshot, true))
+        renderer.scale = 2
+        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+            print("Could not render \(path)"); return
+        }
+        try? png.write(to: URL(fileURLWithPath: path))
+        print("Wrote \(path)")
+    }
+}
+
+private struct SnapshotKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True while rendering README images: AppKit-backed controls are drawn as plain views.
+    var isSnapshot: Bool {
+        get { self[SnapshotKey.self] }
+        set { self[SnapshotKey.self] = newValue }
+    }
+}
+
+// MARK: - Sample data (fictional)
+
+enum SampleData {
+    static func threads(now: Date = Date()) -> [AgentThread] {
+        func ago(_ m: Double) -> Date { now.addingTimeInterval(-m * 60) }
+        return [
+            AgentThread(id: "s1", agent: .claude, title: "修复 CI 测试失败", activity: "想要运行 npm test -- --ci",
+                        status: .waiting, since: ago(5), cwd: nil),
+            AgentThread(id: "s2", agent: .claude, title: "重构 auth 中间件",
+                        activity: "拆分 token 校验逻辑 · 编辑 auth.ts", status: .running, since: ago(12), cwd: nil),
+            AgentThread(id: "s3", agent: .codex, title: "实现订单导出 CSV",
+                        activity: "补充导出测试 · 运行 export.spec.ts", status: .running, since: ago(18), cwd: nil),
+            AgentThread(id: "s4", agent: .antigravity, title: "落地页改版",
+                        activity: "检查移动端布局 · 操作浏览器", status: .running, since: ago(31), cwd: nil),
+            AgentThread(id: "s5", agent: .codex, title: "审查 PR：缓存层改造", activity: "已输出 6 条建议",
+                        status: .done, since: ago(2), cwd: nil),
+        ]
+    }
+
+    static func quotas(now: Date = Date()) -> [AgentKind: AgentQuota] {
+        func w(_ left: Double, resetIn hours: Double, window: Double) -> QuotaWindow {
+            QuotaWindow(remaining: left, resetsAt: now.addingTimeInterval(hours * 3600), windowSeconds: window * 3600)
+        }
+        return [
+            .claude: AgentQuota(agent: .claude, groups: [
+                QuotaGroup(id: "claude", subtitle: "Max 套餐", fiveHour: w(0.38, resetIn: 3.2, window: 5), weekly: w(0.71, resetIn: 82, window: 168)),
+            ], updatedAt: now),
+            .codex: AgentQuota(agent: .codex, groups: [
+                QuotaGroup(id: "codex", subtitle: "Plus 套餐", fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
+            ], updatedAt: now),
+            .antigravity: AgentQuota(agent: .antigravity, groups: [
+                QuotaGroup(id: "gemini", subtitle: "Gemini 模型组", fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168)),
+                QuotaGroup(id: "claude-gpt", subtitle: "Claude 和 GPT 模型组",
+                           fiveHour: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 5 * 3600, unused: true),
+                           weekly: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 7 * 86400, unused: true)),
+            ], updatedAt: now),
+        ]
+    }
+}

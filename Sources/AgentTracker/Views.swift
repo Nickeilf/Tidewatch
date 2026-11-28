@@ -1,0 +1,504 @@
+import AppKit
+import SwiftUI
+
+// Layout follows the design canvas: one 16pt content edge, a 16pt icon column with text starting at 40pt,
+// a 4pt spacing rhythm, and type at 11 / 12 / 13 / 14.
+
+enum Tab { case activity, quota }
+
+struct PopoverView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.isSnapshot) private var isSnapshot
+    @State private var tab: Tab
+
+    init(initialTab: Tab = .activity) {
+        _tab = State(initialValue: initialTab)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Header(tab: $tab)
+            if tab == .activity {
+                QuotaStrip()
+                ActivityList()
+            } else {
+                QuotaTable()
+            }
+            Footer(tab: tab)
+        }
+        .frame(width: 560)
+        .fixedSize(horizontal: false, vertical: true)
+        .background { if !isSnapshot { WindowFitter() } }
+        .background(Theme.surface)
+        .foregroundStyle(Theme.text)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// MenuBarExtra's window grows with its content but never shrinks back, so switching from the
+/// taller quota tab to the activity tab left a too-tall window. This measures the content and
+/// sets the window to exactly that height, keeping its top edge under the menu bar.
+struct WindowFitter: NSViewRepresentable {
+    func makeNSView(context: Context) -> FitterView { FitterView() }
+    func updateNSView(_ view: FitterView, context: Context) { view.fit() }
+
+    final class FitterView: NSView {
+        override func layout() {
+            super.layout()
+            fit()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            fit()
+        }
+
+        func fit() {
+            // This view sits behind the content with the content's exact size.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                // Even mid-resize, any uncovered area shows the popover color instead of see-through.
+                window.backgroundColor = NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1F / 255, alpha: 1)
+                let target = self.bounds.height
+                guard target > 0, abs(window.contentLayoutRect.height - target) > 0.5 else { return }
+                var frame = window.frame
+                let newFrame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: frame.width, height: target))
+                frame.origin.y += frame.height - newFrame.height
+                frame.size.height = newFrame.height
+                window.setFrame(frame, display: true, animate: false)
+            }
+        }
+    }
+}
+
+// MARK: - Shared pieces
+
+struct Monogram: View {
+    let agent: AgentKind
+    var body: some View {
+        Text(agent.mono)
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(Color(hex: 0x141416))
+            .frame(width: 16, height: 16)
+            .background(agent.color, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+struct Hairline: View {
+    var body: some View { Theme.hairline.frame(height: 1) }
+}
+
+private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+
+// MARK: - Header
+
+struct Header: View {
+    @EnvironmentObject var store: Store
+    @Binding var tab: Tab
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("AgentTracker").font(.system(size: 14, weight: .bold))
+            summary.font(.system(size: 12)).lineLimit(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                tabButton("活动", .activity)
+                tabButton("额度", .quota)
+            }
+            .padding(2)
+            .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
+            SettingsMenu()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+    }
+
+    @ViewBuilder private var summary: some View {
+        if tab == .quota, let t = store.tightest, t.window.isLow {
+            let group = t.group.subtitle.contains("模型组") ? " · " + t.group.subtitle.replacingOccurrences(of: " 模型组", with: "") : ""
+            Text("\(t.agent.name)\(group) \(t.label) 快用完了").foregroundStyle(Theme.redText)
+        } else if store.activeCount == 0 {
+            Text("没有进行中的任务").foregroundStyle(Theme.textSecondary)
+        } else {
+            let waiting = store.waitingCount > 0 ? " · \(store.waitingCount) 个等你" : ""
+            Text("\(store.activeCount) 个进行中\(waiting)").foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private func tabButton(_ title: String, _ value: Tab) -> some View {
+        let on = tab == value
+        return Button { tab = value } label: {
+            Text(title)
+                .font(.system(size: 12, weight: on ? .semibold : .medium))
+                .foregroundStyle(on ? Theme.text : Color(hex: 0xB4B4BC))
+                .frame(width: 52, height: 24)
+                .background(on ? Theme.controlOn : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SettingsMenu: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        if isSnapshot { icon } else { menu }
+    }
+
+    private var icon: some View {
+        Image(systemName: "gearshape")
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.textLabel)
+            .frame(width: 28, height: 28)
+            .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var menu: some View {
+        Menu {
+            Button("立即刷新") {
+                store.refreshThreads()
+                Task { await store.refreshQuotas() }
+            }
+            Divider()
+            Toggle("有 Agent 等你确认时通知", isOn: $store.notifyWaiting)
+            Toggle("额度低于 20% 时通知", isOn: $store.notifyLowQuota)
+            Divider()
+            Button("退出 AgentTracker") { NSApp.terminate(nil) }
+        } label: {
+            icon
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("设置")
+    }
+}
+
+// MARK: - Activity tab
+
+struct QuotaStrip: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(AgentKind.allCases) { agent in
+                cell(agent).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) { Hairline() }
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    private func cell(_ agent: AgentKind) -> some View {
+        let group = store.quotas[agent]?.tightestGroup
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Monogram(agent: agent)
+                Text(agent.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textLabel)
+            }
+            .frame(height: 16)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if let group {
+                    value("5h", group.fiveHour)
+                    value("周", group.weekly)
+                } else {
+                    Text(store.quotas[agent]?.error ?? "读取中…")
+                        .font(.system(size: 11)).foregroundStyle(Theme.textMuted).lineLimit(1)
+                }
+            }
+            .frame(height: 16)
+            .padding(.leading, 24)
+        }
+    }
+
+    private func value(_ label: String, _ w: QuotaWindow?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+            Text(w.map { percent($0.remaining) } ?? "—")
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundStyle(w?.isLow == true ? Theme.redText : Color(hex: 0xE6E6EA))
+        }
+    }
+}
+
+struct ActivityList: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.isSnapshot) private var isSnapshot
+
+    var body: some View {
+        let agents = AgentKind.allCases.filter { !store.threads(for: $0).isEmpty }
+        Group {
+            if agents.isEmpty {
+                Text("现在没有 Agent 在工作。开始一个任务后会出现在这里。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 20)
+            } else if isSnapshot {
+                sections(agents) // ImageRenderer does not draw ScrollView contents
+            } else {
+                ScrollView { sections(agents) }
+                .scrollIndicators(.never)
+                .frame(maxHeight: 400)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+extension ActivityList {
+    func sections(_ agents: [AgentKind]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(agents) { agent in
+                AgentSection(agent: agent, threads: store.threads(for: agent))
+            }
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+    }
+}
+
+struct AgentSection: View {
+    let agent: AgentKind
+    let threads: [AgentThread]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Monogram(agent: agent)
+                Text(agent.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textLabel)
+                Text("\(threads.count)").font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+            .frame(height: 32, alignment: .bottom)
+            ForEach(threads) { ThreadRow(thread: $0) }
+        }
+    }
+}
+
+struct ThreadRow: View {
+    let thread: AgentThread
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(thread.status.color).frame(width: 7, height: 7).frame(width: 16, height: 16)
+            Text(thread.title)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: 180, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Text(thread.activity)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.leading, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if thread.status == .waiting {
+                Button { openAgentApp(thread) } label: {
+                    Text("处理")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.surface)
+                        .padding(.horizontal, 8)
+                        .frame(height: 20)
+                        .background(Theme.amber, in: RoundedRectangle(cornerRadius: 4))
+                }
+                .buttonStyle(.plain)
+            }
+            Text(thread.status.label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(thread.status.color)
+                .frame(width: 52, alignment: .trailing)
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                Text(elapsed)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.textMuted)
+            }
+            .frame(width: 40, alignment: .trailing)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 32)
+        .background(rowBackground)
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { openAgentApp(thread) }
+        .help([thread.title, thread.activity, thread.cwd].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"))
+    }
+
+    private var rowBackground: Color {
+        if thread.status == .waiting { return Theme.amberRow }
+        return hover ? Color.white.opacity(0.04) : .clear
+    }
+
+    private var elapsed: String {
+        let s = Fmt.short(Date().timeIntervalSince(thread.since))
+        return thread.status == .done ? s + "前" : s
+    }
+}
+
+func openAgentApp(_ thread: AgentThread) {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    p.arguments = ["-a", thread.agent.appName]
+    try? p.run()
+}
+
+// MARK: - Quota tab
+
+struct QuotaTable: View {
+    @EnvironmentObject var store: Store
+    private let columns = [GridItem(.fixed(150), spacing: 16), GridItem(.flexible(), spacing: 16), GridItem(.flexible())]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            LazyVGrid(columns: columns, alignment: .leading) {
+                Color.clear.frame(height: 1)
+                Text("5 小时窗口")
+                Text("每周")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.textMuted)
+            .padding(.horizontal, 12)
+
+            ForEach(AgentKind.allCases) { agent in
+                card(agent)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+    }
+
+    private func card(_ agent: AgentKind) -> some View {
+        let q = store.quotas[agent]
+        let groups = q?.groups ?? []
+        let low = groups.contains { [$0.fiveHour, $0.weekly].contains { $0?.isLow == true } }
+        return VStack(spacing: 0) {
+            if groups.isEmpty {
+                row(agent: agent, showName: true, subtitle: q?.error ?? "读取中…", group: nil)
+            } else {
+                ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
+                    if i > 0 { Hairline() }
+                    row(agent: agent, showName: i == 0, subtitle: g.subtitle, group: g)
+                }
+            }
+        }
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(low ? Theme.redBorder : Theme.hairline))
+    }
+
+    private func row(agent: AgentKind, showName: Bool, subtitle: String, group: QuotaGroup?) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading) {
+            HStack(spacing: 8) {
+                if showName { Monogram(agent: agent) } else { Color.clear.frame(width: 16, height: 16) }
+                VStack(alignment: .leading, spacing: 1) {
+                    if showName { Text(agent.name).font(.system(size: 12, weight: .bold)) }
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.textMuted).lineLimit(1)
+                    }
+                }
+            }
+            if let group {
+                WindowCell(window: group.fiveHour)
+                WindowCell(window: group.weekly)
+            }
+        }
+        .padding(12)
+    }
+}
+
+struct WindowCell: View {
+    let window: QuotaWindow?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(window.map { $0.unused ? "100%" : percent($0.remaining) } ?? "—")
+                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    .foregroundStyle(numberColor)
+                Spacer(minLength: 0)
+                Text(note).font(.system(size: 11)).foregroundStyle(noteColor).lineLimit(1)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.track)
+                    Capsule().fill(barColor).frame(width: geo.size.width * CGFloat(window?.remaining ?? 0))
+                    if let pace = window?.pace {
+                        RoundedRectangle(cornerRadius: 1).fill(Theme.text)
+                            .frame(width: 2, height: 11)
+                            .offset(x: geo.size.width * CGFloat(pace) - 1)
+                    }
+                }
+            }
+            .frame(height: 5)
+        }
+    }
+
+    private var note: String {
+        guard let w = window else { return "" }
+        if w.unused { return "未使用" }
+        var s = Fmt.reset(w.resetsAt)
+        if w.isLow, let pace = w.pace, w.remaining < pace { s += " · 会先用完" }
+        else if w.isFast { s += " · 偏快" }
+        return s
+    }
+    private var numberColor: Color {
+        guard let w = window else { return Theme.textMuted }
+        return w.unused ? Theme.textSecondary : (w.isLow ? Theme.redText : Theme.text)
+    }
+    private var noteColor: Color {
+        guard let w = window, !w.unused else { return Theme.textMuted }
+        return w.isLow ? Theme.redText : (w.isFast ? Theme.amber : Theme.textSecondary)
+    }
+    private var barColor: Color {
+        guard let w = window else { return Theme.track }
+        return w.unused ? Color(hex: 0x5A5A62) : (w.isLow ? Theme.red : Color(hex: 0xE6E6EA))
+    }
+}
+
+// MARK: - Footer
+
+struct Footer: View {
+    @EnvironmentObject var store: Store
+    let tab: Tab
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if tab == .activity {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(updated(store.threadsUpdatedAt))
+                }
+                Spacer()
+                if store.doneCount > 0 { Text("最近 30 分钟完成 \(store.doneCount) 个") }
+            } else {
+                RoundedRectangle(cornerRadius: 1).fill(Theme.text).frame(width: 2, height: 10)
+                Text("白线 = 匀速消耗时此刻应剩的量")
+                Spacer()
+                if store.loadingQuotas { Text("刷新中…") }
+                else if let t = store.quotas.values.map(\.updatedAt).min() {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(updated(t)) }
+                }
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(Theme.textMuted)
+        .padding(.horizontal, 16)
+        .frame(height: 32)
+        .overlay(alignment: .top) { Hairline() }
+    }
+
+    private func updated(_ d: Date?) -> String {
+        guard let d else { return "读取中…" }
+        let s = Int(Date().timeIntervalSince(d))
+        return s < 60 ? "\(s) 秒前更新" : "\(s / 60) 分钟前更新"
+    }
+}

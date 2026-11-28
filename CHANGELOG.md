@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-28
+
+First release.
+
+### Added
+- Menu bar app with an Activity tab and a Quota tab.
+- Live threads for Claude Code, Codex and Antigravity, each with status (running, waiting for you, done), current activity and elapsed time.
+- Activity lines built from each agent's plan step plus its latest real action:
+  - Claude Code: task list step plus Bash descriptions;
+  - Codex: plan step plus tool-call titles;
+  - Antigravity: thinking summaries.
+- 5-hour and weekly quotas for all three agents:
+  - from `claude -p /usage`, `codex app-server` and `agy -p /usage`;
+  - with a pace marker and run-out warnings;
+  - with Antigravity's per-model-group limits shown separately.
+- Menu bar icon whose three bars follow each agent's active thread count, with an amber dot when an agent is waiting.
+- Notifications for "waiting for you" and for quota below 20%.
+- `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
+- Optional Claude Code status line script that feeds rate limits to the app.
+
+[Unreleased]: https://github.com/Nickeilf/AgentTracker/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Nickeilf/AgentTracker/releases/tag/v0.1.0

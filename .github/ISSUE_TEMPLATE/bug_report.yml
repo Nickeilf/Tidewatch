@@ -1,0 +1,40 @@
+name: Bug report
+description: Something is wrong or missing, such as a thread, an activity line or a quota.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Most breakage comes from an agent changing its local file format, so a **redacted** sample of the new format helps the most.
+        Never paste tokens, `auth.json`, Keychain contents or full transcripts.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent?
+      options: [Claude Code, Codex, Antigravity, Not agent-specific]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: dump
+    attributes:
+      label: Output of `make dump` (redacted)
+      render: text
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample of the agent's output or log line (redacted)
+      description: For example the output of `claude -p "/usage"`, or one line from the session log that isn't parsed.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "AgentTracker 0.1.0 · macOS 15.2 · claude 2.1.330 · codex 0.163.0"
+    validations:
+      required: true

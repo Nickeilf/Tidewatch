@@ -1,0 +1,95 @@
+import AppKit
+import SwiftUI
+
+@main
+enum Entry {
+    static func main() {
+        let args = CommandLine.arguments
+        if args.contains("--dump") {
+            Dump.run()
+        } else if let i = args.firstIndex(of: "--snapshot") {
+            let dir = args.indices.contains(i + 1) ? args[i + 1] : "docs/images"
+            MainActor.assumeIsolated { Snapshot.run(outputDir: dir) }
+        } else {
+            AgentTrackerApp.main()
+        }
+    }
+}
+
+/// `AgentTracker --dump` prints what the readers see, for checking without the UI.
+enum Dump {
+    static func run() {
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            for t in ClaudeThreads.read() + CodexThreads.read() + AntigravityThreads.read() {
+                print("[\(t.agent.mono)] \(t.status.label)  \(t.title)  —  \(t.activity)  (\(Fmt.short(Date().timeIntervalSince(t.since))))")
+            }
+            async let c = ClaudeQuota.fetch()
+            async let x = CodexQuota.fetch()
+            async let a = AntigravityQuota.fetch()
+            for q in await [c, x, a] {
+                print("\n\(q.agent.name) 额度\(q.error.map { "  错误: " + $0 } ?? "")")
+                for g in q.groups {
+                    func w(_ w: QuotaWindow?) -> String {
+                        guard let w else { return "—" }
+                        return w.unused ? "未使用" : "剩 \(Int(w.remaining * 100))% \(Fmt.reset(w.resetsAt))"
+                    }
+                    print("  \(g.subtitle)  5h: \(w(g.fiveHour))  周: \(w(g.weekly))")
+                }
+            }
+            done.signal()
+        }
+        done.wait()
+    }
+}
+
+struct AgentTrackerApp: App {
+    @StateObject private var store = Store()
+
+    var body: some Scene {
+        MenuBarExtra {
+            PopoverView()
+                .environmentObject(store)
+        } label: {
+            Image(nsImage: MenuBarIcon.image(
+                heights: AgentKind.allCases.map { store.activeCount($0) },
+                count: store.activeCount,
+                waiting: store.waitingCount > 0))
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// Three rounded bars, one per agent, whose height follows that agent's active thread count,
+/// plus the total count and an amber dot when something waits for the user.
+enum MenuBarIcon {
+    static func image(heights counts: [Int], count: Int, waiting: Bool) -> NSImage {
+        let idle = count == 0
+        let text = idle ? "" : "\(count)"
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        let textWidth = text.isEmpty ? 0 : (text as NSString).size(withAttributes: [.font: font]).width + 4
+        let width = 16 + textWidth + (waiting ? 9 : 0)
+        let size = NSSize(width: ceil(width), height: 16)
+
+        let image = NSImage(size: size, flipped: false) { _ in
+            // Drawn at display time, so labelColor matches the current menu bar appearance.
+            let ink = idle ? NSColor.secondaryLabelColor : NSColor.labelColor
+            ink.setFill()
+            for (i, n) in counts.prefix(3).enumerated() {
+                let h: CGFloat = idle ? 4 : (n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3))
+                let x = 2 + CGFloat(i) * 4.5
+                NSBezierPath(roundedRect: NSRect(x: x, y: 2, width: 3, height: h), xRadius: 1.5, yRadius: 1.5).fill()
+            }
+            if !text.isEmpty {
+                (text as NSString).draw(at: NSPoint(x: 19, y: 1), withAttributes: [.font: font, .foregroundColor: ink])
+            }
+            if waiting {
+                NSColor(srgbRed: 0.96, green: 0.71, blue: 0.27, alpha: 1).setFill()
+                NSBezierPath(ovalIn: NSRect(x: width - 7, y: 5, width: 6, height: 6)).fill()
+            }
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+}
