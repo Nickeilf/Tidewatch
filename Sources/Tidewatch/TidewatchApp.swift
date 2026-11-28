@@ -63,7 +63,6 @@ struct TidewatchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
     @ObservedObject private var menuBar = MenuBarAppearance.shared
-    @AppStorage(MenuBarStyle.key) private var menuBarStyle = MenuBarStyle.colour
 
     var body: some Scene {
         MenuBarExtra {
@@ -74,7 +73,6 @@ struct TidewatchApp: App {
                 heights: AgentKind.allCases.map { store.activeCount($0) },
                 count: store.activeCount,
                 waiting: store.waitingCount > 0,
-                style: menuBarStyle,
                 dark: menuBar.isDark))
         }
         .menuBarExtraStyle(.window)
@@ -82,13 +80,17 @@ struct TidewatchApp: App {
 }
 
 /// Three rounded bars, one per agent in its own colour, whose height follows that agent's active thread count,
-/// plus the total count and an amber dot when something waits for the user. Agents with nothing running stay grey.
-/// In colour style the neutral parts are resolved for the menu bar's own appearance (`dark`), which follows the
-/// wallpaper rather than the system setting. Monochrome style is a template image that macOS tints itself.
+/// plus the total count and an amber dot when something waits for the user.
+/// Colours are resolved for the menu bar's own appearance (`dark`), which follows the wallpaper rather than the
+/// system setting. An agent with nothing running is a short dot: whitish on a dark menu bar, grey on a light one.
+/// It stays clearly fainter and shorter than an active Codex bar, which is full black or white.
 enum MenuBarIcon {
-    static func image(heights counts: [Int], count: Int, waiting: Bool,
-                      style: MenuBarStyle = .colour, dark: Bool = false) -> NSImage {
-        let mono = style == .monochrome
+    /// Idle dot colour: about half as strong as text, so it reads as "off" next to an active bar.
+    static func idleColor(dark: Bool) -> NSColor {
+        dark ? NSColor(white: 1, alpha: 0.5) : NSColor(white: 0, alpha: 0.28)
+    }
+
+    static func image(heights counts: [Int], count: Int, waiting: Bool, dark: Bool = false) -> NSImage {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
         let idle = count == 0
         let text = idle ? "" : "\(count)"
@@ -98,30 +100,24 @@ enum MenuBarIcon {
         let size = NSSize(width: ceil(width), height: 16)
 
         let image = NSImage(size: size, flipped: false) { _ in
-            func draw() {
-                // Template images only use alpha: full for active parts, faded for idle ones.
-                let ink = mono ? NSColor.black.withAlphaComponent(idle ? 0.5 : 1)
-                               : (idle ? NSColor.secondaryLabelColor : NSColor.labelColor)
+            appearance.performAsCurrentDrawingAppearance {
                 for (i, n) in counts.prefix(3).enumerated() {
                     let h: CGFloat = n == 0 ? 4 : min(12, 6 + CGFloat(n) * 3)
                     let x = 2 + CGFloat(i) * 4.5
-                    let color: NSColor = mono ? .black.withAlphaComponent(n == 0 ? 0.35 : 1)
-                                              : (n == 0 ? .tertiaryLabelColor : AgentKind.allCases[i].menuBarColor)
-                    color.setFill()
+                    (n == 0 ? idleColor(dark: dark) : AgentKind.allCases[i].menuBarColor).setFill()
                     NSBezierPath(roundedRect: NSRect(x: x, y: 2, width: 3, height: h), xRadius: 1.5, yRadius: 1.5).fill()
                 }
                 if !text.isEmpty {
-                    (text as NSString).draw(at: NSPoint(x: 19, y: 1), withAttributes: [.font: font, .foregroundColor: ink])
+                    (text as NSString).draw(at: NSPoint(x: 19, y: 1), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
                 }
                 if waiting {
-                    (mono ? NSColor.black : NSColor(srgbRed: 0.96, green: 0.71, blue: 0.27, alpha: 1)).setFill()
+                    NSColor(srgbRed: 0.96, green: 0.71, blue: 0.27, alpha: 1).setFill()
                     NSBezierPath(ovalIn: NSRect(x: width - 7, y: 5, width: 6, height: 6)).fill()
                 }
             }
-            if mono { draw() } else { appearance.performAsCurrentDrawingAppearance(draw) }
             return true
         }
-        image.isTemplate = mono
+        image.isTemplate = false
         return image
     }
 }

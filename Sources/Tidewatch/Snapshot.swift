@@ -32,12 +32,12 @@ enum Snapshot {
         menuBar(to: outputDir + "/menubar.png")
     }
 
-    /// The menu bar icon in its states, in colour and monochrome, on a light and a dark menu bar, for the README.
+    /// The menu bar icon in its states, on a light and a dark menu bar, for the README.
     @MainActor
     static func menuBar(to path: String) {
-        let states: [([Int], Int, Bool)] = [([0, 0, 0], 0, false), ([2, 1, 1], 4, false), ([2, 1, 2], 5, true)]
+        let states: [([Int], Int, Bool)] = [([0, 0, 0], 0, false), ([0, 1, 0], 1, false), ([2, 1, 1], 4, false), ([2, 1, 2], 5, true)]
         let cellW: CGFloat = 70, rowH: CGFloat = 28, scale: CGFloat = 4
-        let rows: [(MenuBarStyle, Bool)] = [(.colour, false), (.colour, true), (.monochrome, false), (.monochrome, true)]
+        let rows = [false, true]   // dark?
         let size = NSSize(width: cellW * CGFloat(states.count), height: rowH * CGFloat(rows.count))
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -45,26 +45,14 @@ enum Snapshot {
         rep.size = size
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        for (row, (style, dark)) in rows.enumerated() {
+        for (row, dark) in rows.enumerated() {
             let y = size.height - rowH * CGFloat(row + 1)
             (dark ? NSColor(srgbRed: 0.14, green: 0.15, blue: 0.17, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
             NSRect(x: 0, y: y, width: size.width, height: rowH).fill()
             for (i, s) in states.enumerated() {
-                let img = MenuBarIcon.image(heights: s.0, count: s.1, waiting: s.2, style: style, dark: dark)
-                let rect = NSRect(x: CGFloat(i) * cellW + (cellW - img.size.width) / 2, y: y + (rowH - 16) / 2,
-                                  width: img.size.width, height: 16)
-                if style == .monochrome {
-                    // Tint the template the way the menu bar would: black on light, white on dark.
-                    let tinted = NSImage(size: img.size, flipped: false) { r in
-                        img.draw(in: r)
-                        (dark ? NSColor.white : NSColor.black).set()
-                        r.fill(using: .sourceAtop)
-                        return true
-                    }
-                    tinted.draw(in: rect)
-                } else {
-                    img.draw(in: rect)
-                }
+                let img = MenuBarIcon.image(heights: s.0, count: s.1, waiting: s.2, dark: dark)
+                img.draw(in: NSRect(x: CGFloat(i) * cellW + (cellW - img.size.width) / 2, y: y + (rowH - 16) / 2,
+                                    width: img.size.width, height: 16))
             }
         }
         NSGraphicsContext.restoreGraphicsState()

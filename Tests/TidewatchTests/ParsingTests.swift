@@ -214,12 +214,16 @@ final class QuotaWindowTests: IsolatedTestCase {
 }
 
 final class MenuBarIconTests: IsolatedTestCase {
-    func testMonochromeIsATemplateAndColourIsNot() {
-        let mono = MenuBarIcon.image(heights: [1, 0, 2], count: 3, waiting: true, style: .monochrome)
-        let colour = MenuBarIcon.image(heights: [1, 0, 2], count: 3, waiting: true, style: .colour, dark: true)
-        XCTAssertTrue(mono.isTemplate, "monochrome is tinted by macOS")
-        XCTAssertFalse(colour.isTemplate, "colour keeps the agents' colours")
-        XCTAssertEqual(mono.size, colour.size)
+    func testIdleDotFollowsMenuBarAndStaysFainterThanCodex() {
+        for dark in [false, true] {
+            let idle = MenuBarIcon.idleColor(dark: dark).usingColorSpace(.sRGB)!
+            var codex: NSColor!
+            NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                codex = AgentKind.codex.menuBarColor.usingColorSpace(.sRGB)
+            }
+            XCTAssertEqual(idle.brightnessComponent > 0.5, dark, "whitish on dark, grey on light")
+            XCTAssertLessThan(idle.alphaComponent, codex.alphaComponent - 0.25, "idle must not look like an active Codex bar")
+        }
     }
 
     func testSettingsHaveTranslations() throws {
@@ -227,7 +231,7 @@ final class MenuBarIconTests: IsolatedTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/zh-Hans.lproj/Localizable.strings")
         let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
-        for key in ["Appearance", "Match System", "Light", "Dark", "Menu bar icon", "Colour", "Monochrome"] {
+        for key in ["Appearance", "Match System", "Light", "Dark"] {
             XCTAssertNotNil(table[key], key)
         }
     }

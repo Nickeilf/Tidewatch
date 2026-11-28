@@ -184,7 +184,6 @@ struct SchemeOverride: ViewModifier {
 struct SettingsMenu: View {
     @EnvironmentObject var store: Store
     @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system
-    @AppStorage(MenuBarStyle.key) private var menuBarStyle = MenuBarStyle.colour
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
@@ -211,9 +210,6 @@ struct SettingsMenu: View {
             Divider()
             Picker(L.t("Appearance"), selection: $appearance) {
                 ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
-            }
-            Picker(L.t("Menu bar icon"), selection: $menuBarStyle) {
-                ForEach(MenuBarStyle.allCases) { Text($0.label).tag($0) }
             }
             Divider()
             Button(L.t("Quit Tidewatch")) { NSApp.terminate(nil) }

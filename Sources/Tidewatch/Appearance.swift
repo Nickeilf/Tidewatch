@@ -33,23 +33,6 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the menu bar icon is drawn.
-enum MenuBarStyle: String, CaseIterable, Identifiable {
-    /// One bar per agent in its logo's colour, an amber dot when something waits.
-    case colour
-    /// A template image that macOS tints like every other menu bar icon.
-    case monochrome
-    var id: String { rawValue }
-    static let key = "menuBarStyle"
-
-    var label: String {
-        switch self {
-        case .colour: return L.t("Colour")
-        case .monochrome: return L.t("Monochrome")
-        }
-    }
-}
-
 /// Tracks whether the menu bar itself is light or dark. That follows the wallpaper behind it, not the system
 /// appearance, so it is read from the status item's own button and watched for changes.
 final class MenuBarAppearance: ObservableObject {

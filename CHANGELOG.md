@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Idle dots in the menu bar follow its light or dark look: grey on a light menu bar, whitish on a dark one. They stay shorter and fainter than an active Codex bar.
+
+### Removed
+- The monochrome menu bar icon setting.
+
 ## [0.9.0] - 2026-11-28
 
 ### Added
