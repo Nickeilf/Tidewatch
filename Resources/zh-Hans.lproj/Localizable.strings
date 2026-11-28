@@ -1,0 +1,83 @@
+/* Simplified Chinese. Keys are the English text; see Sources/AgentTracker/Localization.swift. */
+
+/* Thread status */
+"Running" = "运行中";
+"Waiting" = "等你确认";
+"Done" = "已完成";
+
+/* Header */
+"Activity" = "活动";
+"Quota" = "额度";
+"Settings" = "设置";
+"Nothing running" = "没有进行中的任务";
+"%d running" = "%d 个进行中";
+" · %d waiting for you" = " · %d 个等你";
+"%1$@ %2$@ running low" = "%1$@ %2$@ 快用完了";
+" models" = " 模型组";
+
+/* Settings menu */
+"Refresh now" = "立即刷新";
+"Notify when an agent is waiting for you" = "有 Agent 等你确认时通知";
+"Notify when a quota drops below 20%" = "额度低于 20% 时通知";
+"Quit AgentTracker" = "退出 AgentTracker";
+
+/* Activity tab */
+"wk" = "周";
+"Loading…" = "读取中…";
+"No agents are working right now. New tasks will show up here." = "现在没有 Agent 在工作。开始一个任务后会出现在这里。";
+"Review" = "处理";
+"%@ ago" = "%@前";
+
+/* Quota tab */
+"5-hour window" = "5 小时窗口";
+"Weekly" = "每周";
+"weekly" = "本周";
+"5-hour" = "5 小时";
+"Unused" = "未使用";
+" · runs out" = " · 会先用完";
+" · fast" = " · 偏快";
+"%@ plan" = "%@ 套餐";
+"Gemini models" = "Gemini 模型组";
+"Claude and GPT models" = "Claude 和 GPT 模型组";
+"White line = where you'd be at an even pace" = "白线 = 匀速消耗时此刻应剩的量";
+"Reset" = "已重置";
+"resets in %@" = "%@ 后重置";
+"resets %@" = "%@ 重置";
+
+/* Footer */
+"%d done in the last 30 min" = "最近 30 分钟完成 %d 个";
+"Refreshing…" = "刷新中…";
+"Updated %ds ago" = "%d 秒前更新";
+"Updated %dm ago" = "%d 分钟前更新";
+
+/* Errors */
+"%@ command not found" = "没找到 %@ 命令";
+"%@ returned no usage" = "%@ 没有返回额度";
+"Could not start %@" = "无法启动 %@";
+"%@ did not respond" = "%@ 没有返回结果";
+
+/* Notifications */
+"%@ is waiting for you" = "%@ 等你确认";
+"%1$@ %2$@ quota at %3$d%%" = "%1$@ %2$@额度剩 %3$d%%";
+
+/* Activity phrases */
+"Wants to: %@" = "想要%@";
+"continue" = "继续";
+"Waiting for approval: %@" = "等你批准：%@";
+"Run %@" = "运行 %@";
+"Edit %@" = "编辑 %@";
+"Read %@" = "读取 %@";
+"Search %@" = "搜索 %@";
+"Read web page" = "读网页";
+"Web search %@" = "搜索网页 %@";
+"Web search" = "搜索网页";
+"Search code" = "搜索代码";
+"Subtask: %@" = "子任务：%@";
+"Load skill %@" = "加载技能 %@";
+"Use browser" = "操作浏览器";
+"Publish page" = "发布页面";
+"Call %@" = "调用 %@";
+"Research" = "查资料";
+"file" = "文件";
+"Antigravity conversation" = "Antigravity 对话";
+"Step %@" = "第 %@ 步";

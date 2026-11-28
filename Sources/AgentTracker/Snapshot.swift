@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `AgentTracker --snapshot <dir>` renders the popover with built-in sample data to PNG files.
+/// `AgentTracker --snapshot <dir> [--lang zh-Hans]` renders the popover with built-in sample data to PNG files.
 /// Used for the README screenshots, so they never contain anyone's real sessions.
 enum Snapshot {
     @MainActor
@@ -57,6 +57,20 @@ extension EnvironmentValues {
 enum SampleData {
     static func threads(now: Date = Date()) -> [AgentThread] {
         func ago(_ m: Double) -> Date { now.addingTimeInterval(-m * 60) }
+        guard L.isChinese else {
+            return [
+                AgentThread(id: "s1", agent: .claude, title: "Fix failing CI tests", activity: "Wants to: run npm test -- --ci",
+                            status: .waiting, since: ago(5), cwd: nil),
+                AgentThread(id: "s2", agent: .claude, title: "Refactor auth middleware",
+                            activity: "Split token validation · Edit auth.ts", status: .running, since: ago(12), cwd: nil),
+                AgentThread(id: "s3", agent: .codex, title: "Export orders as CSV",
+                            activity: "Add export tests · Run export.spec.ts", status: .running, since: ago(18), cwd: nil),
+                AgentThread(id: "s4", agent: .antigravity, title: "Landing page redesign",
+                            activity: "Check the mobile layout · Use browser", status: .running, since: ago(31), cwd: nil),
+                AgentThread(id: "s5", agent: .codex, title: "Review PR: cache layer", activity: "Left 6 suggestions",
+                            status: .done, since: ago(2), cwd: nil),
+            ]
+        }
         return [
             AgentThread(id: "s1", agent: .claude, title: "修复 CI 测试失败", activity: "想要运行 npm test -- --ci",
                         status: .waiting, since: ago(5), cwd: nil),
@@ -77,14 +91,14 @@ enum SampleData {
         }
         return [
             .claude: AgentQuota(agent: .claude, groups: [
-                QuotaGroup(id: "claude", subtitle: "Max 套餐", fiveHour: w(0.38, resetIn: 3.2, window: 5), weekly: w(0.71, resetIn: 82, window: 168)),
+                QuotaGroup(id: "claude", subtitle: L.f("%@ plan", "Max"), fiveHour: w(0.38, resetIn: 3.2, window: 5), weekly: w(0.71, resetIn: 82, window: 168)),
             ], updatedAt: now),
             .codex: AgentQuota(agent: .codex, groups: [
-                QuotaGroup(id: "codex", subtitle: "Plus 套餐", fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
+                QuotaGroup(id: "codex", subtitle: L.f("%@ plan", "Plus"), fiveHour: w(0.44, resetIn: 1.7, window: 5), weekly: w(0.83, resetIn: 105, window: 168)),
             ], updatedAt: now),
             .antigravity: AgentQuota(agent: .antigravity, groups: [
-                QuotaGroup(id: "gemini", subtitle: "Gemini 模型组", fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168)),
-                QuotaGroup(id: "claude-gpt", subtitle: "Claude 和 GPT 模型组",
+                QuotaGroup(id: "gemini", subtitle: L.t("Gemini models"), fiveHour: w(0.12, resetIn: 0.7, window: 5), weekly: w(0.60, resetIn: 56, window: 168)),
+                QuotaGroup(id: "claude-gpt", subtitle: L.t("Claude and GPT models"),
                            fiveHour: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 5 * 3600, unused: true),
                            weekly: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 7 * 86400, unused: true)),
             ], updatedAt: now),

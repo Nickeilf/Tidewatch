@@ -6,7 +6,7 @@ enum CodexQuota {
     static func fetch() async -> AgentQuota {
         var q = AgentQuota(agent: .codex, groups: [], updatedAt: Date())
         guard let exe = Paths.executable("codex") else {
-            q.error = "没找到 codex 命令"; return q
+            q.error = L.f("%@ command not found", "codex"); return q
         }
         let input = [
             #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"agenttracker","version":"0.1"}}}"#,
@@ -21,10 +21,10 @@ enum CodexQuota {
                   let obj = FileTail.json(String(line)),
                   let result = obj["result"] as? [String: Any],
                   let limits = result["rateLimits"] as? [String: Any] else {
-                q.error = "Codex 没有返回额度"; return q
+                q.error = L.f("%@ returned no usage", "codex"); return q
             }
             let plan = (limits["planType"] as? String).map { $0.capitalized } ?? ""
-            q.groups = [QuotaGroup(id: "codex", subtitle: plan.isEmpty ? "" : "\(plan) 套餐",
+            q.groups = [QuotaGroup(id: "codex", subtitle: plan.isEmpty ? "" : L.f("%@ plan", plan),
                                    fiveHour: window(limits["primary"]), weekly: window(limits["secondary"]))]
         } catch {
             q.error = "\(error)"
@@ -46,7 +46,7 @@ enum AntigravityQuota {
     static func fetch() async -> AgentQuota {
         var q = AgentQuota(agent: .antigravity, groups: [], updatedAt: Date())
         guard let exe = Paths.executable("agy") else {
-            q.error = "没找到 agy 命令"; return q
+            q.error = L.f("%@ command not found", "agy"); return q
         }
         do {
             let out = try await Shell.run(exe, ["-p", "/usage", "--output-format", "json", "--print-timeout", "40s"], timeout: 45)
@@ -54,7 +54,7 @@ enum AntigravityQuota {
                   let obj = FileTail.json(String(out[start...])),
                   let data = (obj["command"] as? [String: Any])?["data"] as? [String: Any],
                   let groups = data["groups"] as? [[String: Any]] else {
-                q.error = "agy 没有返回额度"; return q
+                q.error = L.f("%@ returned no usage", "agy"); return q
             }
             q.groups = groups.map { g in
                 let name = g["name"] as? String ?? ""
@@ -81,8 +81,8 @@ enum AntigravityQuota {
 
     private static func groupLabel(_ name: String) -> String {
         switch name.lowercased() {
-        case let n where n.hasPrefix("gemini"): return "Gemini 模型组"
-        case let n where n.contains("claude") && n.contains("gpt"): return "Claude 和 GPT 模型组"
+        case let n where n.hasPrefix("gemini"): return L.t("Gemini models")
+        case let n where n.contains("claude") && n.contains("gpt"): return L.t("Claude and GPT models")
         default: return name
         }
     }

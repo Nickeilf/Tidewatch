@@ -87,7 +87,7 @@ enum Shell {
                 p.standardError = FileHandle.nullDevice
                 p.standardInput = inp
                 do { try p.run() } catch {
-                    cont.resume(throwing: Failure(description: "无法启动 \(exe)"))
+                    cont.resume(throwing: Failure(description: L.f("Could not start %@", URL(fileURLWithPath: exe).lastPathComponent)))
                     return
                 }
                 if let input { inp.fileHandleForWriting.write(Data(input.utf8)) }
@@ -108,7 +108,7 @@ enum Shell {
                 if p.isRunning { p.terminate() }
                 let text = String(decoding: data, as: UTF8.self)
                 if until != nil && !matched {
-                    cont.resume(throwing: Failure(description: "\(URL(fileURLWithPath: exe).lastPathComponent) 没有返回结果"))
+                    cont.resume(throwing: Failure(description: L.f("%@ did not respond", URL(fileURLWithPath: exe).lastPathComponent)))
                 } else {
                     cont.resume(returning: text)
                 }
@@ -213,17 +213,16 @@ enum Fmt {
         return "\(m / 1440)d"
     }
 
-    private static let weekday: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "EEE HH:mm"; return f
-    }()
-
     /// Reset time shown relative when soon, otherwise as weekday + time.
     static func reset(_ date: Date?) -> String {
         guard let date else { return "" }
         let left = date.timeIntervalSinceNow
-        if left <= 0 { return "已重置" }
-        if left < 24 * 3600 { return short(left) + " 后重置" }
-        return weekday.string(from: date) + " 重置"
+        if left <= 0 { return L.t("Reset") }
+        if left < 24 * 3600 { return L.f("resets in %@", short(left)) }
+        let f = DateFormatter()
+        f.locale = L.locale
+        f.setLocalizedDateFormatFromTemplate("EEEHHmm")
+        return L.f("resets %@", f.string(from: date))
     }
 
     static func oneLine(_ s: String, max: Int = 120) -> String {

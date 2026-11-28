@@ -102,8 +102,8 @@ struct Header: View {
             summary.font(.system(size: 12)).lineLimit(1)
             Spacer(minLength: 8)
             HStack(spacing: 2) {
-                tabButton("活动", .activity)
-                tabButton("额度", .quota)
+                tabButton(L.t("Activity"), .activity)
+                tabButton(L.t("Quota"), .quota)
             }
             .padding(2)
             .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
@@ -115,13 +115,14 @@ struct Header: View {
 
     @ViewBuilder private var summary: some View {
         if tab == .quota, let t = store.tightest, t.window.isLow {
-            let group = t.group.subtitle.contains("模型组") ? " · " + t.group.subtitle.replacingOccurrences(of: " 模型组", with: "") : ""
-            Text("\(t.agent.name)\(group) \(t.label) 快用完了").foregroundStyle(Theme.redText)
+            let group = t.group.subtitle.replacingOccurrences(of: L.t(" models"), with: "")
+            let name = t.agent == .antigravity ? "\(t.agent.name) · \(group)" : t.agent.name
+            Text(L.f("%1$@ %2$@ running low", name, t.label)).foregroundStyle(Theme.redText)
         } else if store.activeCount == 0 {
-            Text("没有进行中的任务").foregroundStyle(Theme.textSecondary)
+            Text(L.t("Nothing running")).foregroundStyle(Theme.textSecondary)
         } else {
-            let waiting = store.waitingCount > 0 ? " · \(store.waitingCount) 个等你" : ""
-            Text("\(store.activeCount) 个进行中\(waiting)").foregroundStyle(Theme.textSecondary)
+            let waiting = store.waitingCount > 0 ? L.f(" · %d waiting for you", store.waitingCount) : ""
+            Text(L.f("%d running", store.activeCount) + waiting).foregroundStyle(Theme.textSecondary)
         }
     }
 
@@ -131,7 +132,7 @@ struct Header: View {
             Text(title)
                 .font(.system(size: 12, weight: on ? .semibold : .medium))
                 .foregroundStyle(on ? Theme.text : Color(hex: 0xB4B4BC))
-                .frame(width: 52, height: 24)
+                .frame(width: 64, height: 24)
                 .background(on ? Theme.controlOn : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
@@ -157,22 +158,22 @@ struct SettingsMenu: View {
 
     private var menu: some View {
         Menu {
-            Button("立即刷新") {
+            Button(L.t("Refresh now")) {
                 store.refreshThreads()
                 Task { await store.refreshQuotas() }
             }
             Divider()
-            Toggle("有 Agent 等你确认时通知", isOn: $store.notifyWaiting)
-            Toggle("额度低于 20% 时通知", isOn: $store.notifyLowQuota)
+            Toggle(L.t("Notify when an agent is waiting for you"), isOn: $store.notifyWaiting)
+            Toggle(L.t("Notify when a quota drops below 20%"), isOn: $store.notifyLowQuota)
             Divider()
-            Button("退出 AgentTracker") { NSApp.terminate(nil) }
+            Button(L.t("Quit AgentTracker")) { NSApp.terminate(nil) }
         } label: {
             icon
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("设置")
+        .accessibilityLabel(L.t("Settings"))
     }
 }
 
@@ -204,9 +205,9 @@ struct QuotaStrip: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let group {
                     value("5h", group.fiveHour)
-                    value("周", group.weekly)
+                    value(L.t("wk"), group.weekly)
                 } else {
-                    Text(store.quotas[agent]?.error ?? "读取中…")
+                    Text(store.quotas[agent]?.error ?? L.t("Loading…"))
                         .font(.system(size: 11)).foregroundStyle(Theme.textMuted).lineLimit(1)
                 }
             }
@@ -233,7 +234,7 @@ struct ActivityList: View {
         let agents = AgentKind.allCases.filter { !store.threads(for: $0).isEmpty }
         Group {
             if agents.isEmpty {
-                Text("现在没有 Agent 在工作。开始一个任务后会出现在这里。")
+                Text(L.t("No agents are working right now. New tasks will show up here."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -306,7 +307,7 @@ struct ThreadRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if thread.status == .waiting {
                 Button { openAgentApp(thread) } label: {
-                    Text("处理")
+                    Text(L.t("Review"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Theme.surface)
                         .padding(.horizontal, 8)
@@ -324,7 +325,7 @@ struct ThreadRow: View {
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.textMuted)
             }
-            .frame(width: 40, alignment: .trailing)
+            .frame(width: 52, alignment: .trailing)
         }
         .padding(.horizontal, 16)
         .frame(height: 32)
@@ -342,7 +343,7 @@ struct ThreadRow: View {
 
     private var elapsed: String {
         let s = Fmt.short(Date().timeIntervalSince(thread.since))
-        return thread.status == .done ? s + "前" : s
+        return thread.status == .done ? L.f("%@ ago", s) : s
     }
 }
 
@@ -363,8 +364,8 @@ struct QuotaTable: View {
         VStack(spacing: 8) {
             LazyVGrid(columns: columns, alignment: .leading) {
                 Color.clear.frame(height: 1)
-                Text("5 小时窗口")
-                Text("每周")
+                Text(L.t("5-hour window"))
+                Text(L.t("Weekly"))
             }
             .font(.system(size: 11))
             .foregroundStyle(Theme.textMuted)
@@ -384,7 +385,7 @@ struct QuotaTable: View {
         let low = groups.contains { [$0.fiveHour, $0.weekly].contains { $0?.isLow == true } }
         return VStack(spacing: 0) {
             if groups.isEmpty {
-                row(agent: agent, showName: true, subtitle: q?.error ?? "读取中…", group: nil)
+                row(agent: agent, showName: true, subtitle: q?.error ?? L.t("Loading…"), group: nil)
             } else {
                 ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
                     if i > 0 { Hairline() }
@@ -426,7 +427,7 @@ struct WindowCell: View {
                     .font(.system(size: 15, weight: .bold, design: .monospaced))
                     .foregroundStyle(numberColor)
                 Spacer(minLength: 0)
-                Text(note).font(.system(size: 11)).foregroundStyle(noteColor).lineLimit(1)
+                Text(note).font(.system(size: 11)).foregroundStyle(noteColor).lineLimit(1).minimumScaleFactor(0.75)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -445,10 +446,10 @@ struct WindowCell: View {
 
     private var note: String {
         guard let w = window else { return "" }
-        if w.unused { return "未使用" }
+        if w.unused { return L.t("Unused") }
         var s = Fmt.reset(w.resetsAt)
-        if w.isLow, let pace = w.pace, w.remaining < pace { s += " · 会先用完" }
-        else if w.isFast { s += " · 偏快" }
+        if w.isLow, let pace = w.pace, w.remaining < pace { s += L.t(" · runs out") }
+        else if w.isFast { s += L.t(" · fast") }
         return s
     }
     private var numberColor: Color {
@@ -478,12 +479,12 @@ struct Footer: View {
                     Text(updated(store.threadsUpdatedAt))
                 }
                 Spacer()
-                if store.doneCount > 0 { Text("最近 30 分钟完成 \(store.doneCount) 个") }
+                if store.doneCount > 0 { Text(L.f("%d done in the last 30 min", store.doneCount)) }
             } else {
                 RoundedRectangle(cornerRadius: 1).fill(Theme.text).frame(width: 2, height: 10)
-                Text("白线 = 匀速消耗时此刻应剩的量")
+                Text(L.t("White line = where you'd be at an even pace"))
                 Spacer()
-                if store.loadingQuotas { Text("刷新中…") }
+                if store.loadingQuotas { Text(L.t("Refreshing…")) }
                 else if let t = store.quotas.values.map(\.updatedAt).min() {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in Text(updated(t)) }
                 }
@@ -497,8 +498,8 @@ struct Footer: View {
     }
 
     private func updated(_ d: Date?) -> String {
-        guard let d else { return "读取中…" }
+        guard let d else { return L.t("Loading…") }
         let s = Int(Date().timeIntervalSince(d))
-        return s < 60 ? "\(s) 秒前更新" : "\(s / 60) 分钟前更新"
+        return s < 60 ? L.f("Updated %ds ago", s) : L.f("Updated %dm ago", s / 60)
     }
 }

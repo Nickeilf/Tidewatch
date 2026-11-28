@@ -17,7 +17,7 @@ enum ClaudeQuota {
     private static func fromCLI() async -> AgentQuota {
         var q = AgentQuota(agent: .claude, groups: [], updatedAt: Date())
         guard let exe = Paths.executable("claude") else {
-            q.error = "没找到 claude 命令"; return q
+            q.error = L.f("%@ command not found", "claude"); return q
         }
         do {
             let out = try await Shell.run(exe, ["-p", "/usage", "--output-format", "json",
@@ -25,7 +25,7 @@ enum ClaudeQuota {
             guard let start = out.firstIndex(of: "{"),
                   let obj = FileTail.json(String(out[start...])),
                   let text = obj["result"] as? String else {
-                q.error = "claude 没有返回用量"; return q
+                q.error = L.f("%@ returned no usage", "claude"); return q
             }
             let group = parse(text)
             if group.fiveHour == nil && group.weekly == nil {

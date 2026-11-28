@@ -9,6 +9,9 @@ enum Entry {
             Dump.run()
         } else if let i = args.firstIndex(of: "--snapshot") {
             let dir = args.indices.contains(i + 1) ? args[i + 1] : "docs/images"
+            if let j = args.firstIndex(of: "--lang"), args.indices.contains(j + 1) {
+                L.use(lproj: "Resources/\(args[j + 1]).lproj")
+            }
             MainActor.assumeIsolated { Snapshot.run(outputDir: dir) }
         } else {
             AgentTrackerApp.main()
@@ -28,13 +31,13 @@ enum Dump {
             async let x = CodexQuota.fetch()
             async let a = AntigravityQuota.fetch()
             for q in await [c, x, a] {
-                print("\n\(q.agent.name) 额度\(q.error.map { "  错误: " + $0 } ?? "")")
+                print("\n\(q.agent.name) quota\(q.error.map { "  error: " + $0 } ?? "")")
                 for g in q.groups {
                     func w(_ w: QuotaWindow?) -> String {
                         guard let w else { return "—" }
-                        return w.unused ? "未使用" : "剩 \(Int(w.remaining * 100))% \(Fmt.reset(w.resetsAt))"
+                        return w.unused ? L.t("Unused") : "\(Int(w.remaining * 100))% left, \(Fmt.reset(w.resetsAt))"
                     }
-                    print("  \(g.subtitle)  5h: \(w(g.fiveHour))  周: \(w(g.weekly))")
+                    print("  \(g.subtitle)  5h: \(w(g.fiveHour))  weekly: \(w(g.weekly))")
                 }
             }
             done.signal()

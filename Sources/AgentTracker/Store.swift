@@ -54,7 +54,7 @@ final class Store: ObservableObject {
         var best: (AgentKind, QuotaGroup, QuotaWindow, String)?
         for q in quotas.values {
             for g in q.groups {
-                for (w, label) in [(g.fiveHour, "5h"), (g.weekly, "本周")] {
+                for (w, label) in [(g.fiveHour, "5h"), (g.weekly, L.t("weekly"))] {
                     guard let w, !w.unused else { continue }
                     if best == nil || w.remaining < best!.2.remaining { best = (q.agent, g, w, label) }
                 }
@@ -104,21 +104,21 @@ final class Store: ObservableObject {
         defer { knownWaiting = waiting }
         guard notifyWaiting, threadsUpdatedAt != nil else { return }
         for t in new where t.status == .waiting && !knownWaiting.contains(t.id) {
-            post(id: "wait-" + t.id, title: "\(t.agent.name) 等你确认", body: "\(t.title) · \(t.activity)")
+            post(id: "wait-" + t.id, title: L.f("%@ is waiting for you", t.agent.name), body: "\(t.title) · \(t.activity)")
         }
     }
 
     private func notifyLow() {
         for q in quotas.values {
             for g in q.groups {
-                for (w, label) in [(g.fiveHour, "5 小时"), (g.weekly, "本周")] {
+                for (w, label) in [(g.fiveHour, L.t("5-hour")), (g.weekly, L.t("weekly"))] {
                     guard let w else { continue }
                     let key = "\(q.agent.rawValue)-\(g.id)-\(label)"
                     if w.isLow {
                         guard notifyLowQuota, !notifiedLow.contains(key) else { continue }
                         notifiedLow.insert(key)
-                        let name = g.subtitle.contains("模型组") ? "\(q.agent.name) · \(g.subtitle)" : q.agent.name
-                        post(id: "low-" + key, title: "\(name) \(label)额度剩 \(Int(w.remaining * 100))%",
+                        let name = q.agent == .antigravity ? "\(q.agent.name) · \(g.subtitle)" : q.agent.name
+                        post(id: "low-" + key, title: L.f("%1$@ %2$@ quota at %3$d%%", name, label, Int(w.remaining * 100)),
                              body: Fmt.reset(w.resetsAt))
                     } else {
                         notifiedLow.remove(key)

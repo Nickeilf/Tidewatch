@@ -61,13 +61,31 @@ final class TextTests: XCTestCase {
     func testActivityLineJoinsStepAndAction() {
         XCTAssertEqual(Activity(step: "Build", narrative: "ignored", action: "Run tests").line, "Build · Run tests")
         XCTAssertEqual(Activity(step: nil, narrative: "Checking logs", action: nil).line, "Checking logs")
-        XCTAssertEqual(Activity(step: nil, narrative: nil, action: "编辑 a.swift").line, "编辑 a.swift")
+        XCTAssertEqual(Activity(step: nil, narrative: nil, action: "Edit a.swift").line, "Edit a.swift")
     }
 
     func testClaudeToolDescriptions() {
         XCTAssertEqual(ClaudeThreads.describeTool("Bash", ["command": "make", "description": "Build the app"], cwd: nil), "Build the app")
-        XCTAssertEqual(ClaudeThreads.describeTool("Edit", ["file_path": "/x/y/Views.swift"], cwd: nil), "编辑 Views.swift")
+        XCTAssertEqual(ClaudeThreads.describeTool("Edit", ["file_path": "/x/y/Views.swift"], cwd: nil), "Edit Views.swift")
         XCTAssertNil(ClaudeThreads.describeTool("mcp__ccd_turn__wrap_up", [:], cwd: nil), "bookkeeping tools are skipped")
+    }
+}
+
+final class LocalizationTests: XCTestCase {
+    /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
+    func testChineseTableKeepsPlaceholders() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/zh-Hans.lproj/Localizable.strings")
+        let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+        XCTAssertFalse(table.isEmpty)
+        let re = try NSRegularExpression(pattern: #"%(\d\$)?[@d]"#)
+        func placeholders(_ s: String) -> [String] {
+            re.matches(in: s, range: NSRange(s.startIndex..., in: s)).map { (s as NSString).substring(with: $0.range) }.sorted()
+        }
+        for (key, value) in table {
+            XCTAssertEqual(placeholders(key).count, placeholders(value).count, "placeholder count differs for \(key)")
+        }
     }
 }
 

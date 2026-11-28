@@ -46,9 +46,9 @@ enum ThreadStatus: Int, Comparable {
 
     var label: String {
         switch self {
-        case .running: return "运行中"
-        case .waiting: return "等你确认"
-        case .done: return "已完成"
+        case .running: return L.t("Running")
+        case .waiting: return L.t("Waiting")
+        case .done: return L.t("Done")
         }
     }
 

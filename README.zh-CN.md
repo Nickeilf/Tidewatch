@@ -13,7 +13,7 @@ Claude Code · Codex · Antigravity
 
 [English](README.md) · 简体中文
 
-<img src="docs/images/screenshot.png" alt="AgentTracker 弹窗：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="900">
+<img src="docs/images/zh/screenshot.png" alt="AgentTracker 弹窗：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="900">
 
 <sub>截图由内置示例数据渲染（<code>make snapshot</code>）。</sub>
 
@@ -40,6 +40,7 @@ AgentTracker 是一个原生的 macOS 菜单栏小工具，点开就能看到答
 - **有信息量的菜单栏图标**：三根竖条对应三个 Agent，高度跟着各自运行的线程数变，旁边是总数。
 - **通知**：有 Agent 等你确认、或任一额度低于 20% 时提醒你，两种都可以关掉。
 - **很轻**：原生 SwiftUI，没有第三方依赖。日志只从末尾增量读取，文件没变化就用缓存。
+- **中英文界面**：跟随 macOS 系统语言，也可以单独指定，见[界面语言](#界面语言)。
 
 ## 支持的 Agent
 
@@ -121,7 +122,7 @@ ln -s "$(command -v claude)" ~/.local/bin/claude
 }
 ```
 
-脚本同时会输出一行简短的状态（`Opus · 5h 剩 81% · 周 剩 89%`）。如果你已经有自己的状态栏脚本，在里面调用这个脚本，把同样的 stdin 传给它就行。
+脚本同时会输出一行简短的英文状态（`Opus · 5h 81% left · wk 89% left`）。如果你已经有自己的状态栏脚本，在里面调用这个脚本，把同样的 stdin 传给它就行。
 
 ### 3. Codex
 
@@ -180,6 +181,16 @@ make dump
 
 线程每 5 秒刷新一次，额度每 2 分钟刷新一次。
 
+### 界面语言
+
+AgentTracker 支持英文和简体中文，按「系统设置 → 通用 → 语言与地区」里的语言顺序自动选择。如果系统首选语言是英文，但你想让 AgentTracker 显示中文，可以在同一页面的「应用程序」里单独给它设语言，或者运行：
+
+```bash
+defaults write io.github.nickeilf.agenttracker AppleLanguages -array zh-Hans   # 或 en
+```
+
+然后退出并重新打开 App。翻译文件在 `Resources/<语言>.lproj/Localizable.strings`，欢迎贡献新语言，见 [CONTRIBUTING.md](CONTRIBUTING.md#translations)。
+
 ## 隐私
 
 - **只在本地运行**：只读取你用户目录下的文件，并运行各家自己的命令行工具。AgentTracker 本身不发任何网络请求。唯一的网络流量来自 `claude`、`codex`、`agy` 向各自服务查询用量，跟你自己输入 `/usage` 一样。
@@ -231,7 +242,8 @@ make dump
 
 ## 路线图
 
-- [ ] 英文界面（以及多语言支持）
+- [x] 英文界面（同时保留简体中文）
+- [ ] 更多语言
 - [ ] Antigravity 的「等你确认」；验证 Codex 桌面版的批准事件
 - [ ] 点击线程直接打开那个对话或终端，而不只是打开 App
 - [ ] 经过公证的安装包和 Homebrew cask

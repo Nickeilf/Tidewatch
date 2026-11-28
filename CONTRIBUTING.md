@@ -42,13 +42,24 @@ make snapshot    # re-render docs/images from sample data
 4. Add parser tests with a small fictional fixture.
 5. Document the data source in both READMEs under *Setup*.
 
+### Translations
+
+UI text goes through `L.t("English text")` and `L.f("Format %@", value)` in `Localization.swift`. The English text is the key, so English needs no table.
+
+To add a language:
+1. Copy `Resources/zh-Hans.lproj` to `Resources/<code>.lproj` and translate the values.
+2. Add the code to `CFBundleLocalizations` in `scripts/build-app.sh`.
+3. Keep every `%@`, `%d` and `%1$@` placeholder. `make test` checks the Chinese table, so extend that test for yours.
+4. Check that the text fits with `make snapshot`. Status labels have 52 pt, and the elapsed column has 52 pt.
+
 ### Guidelines
 
 - **Read-only, local, no credentials.** Readers may read the agent's own files and run its own CLI. They must not read tokens or the Keychain, call private HTTP APIs directly, or write to the agent's files.
 - **Fail soft.** A format change should leave a field empty or show a short error, never crash or block the UI. Long-running work stays off the main thread, and child processes always have a timeout.
 - **Keep it cheap.** Readers run every 5 seconds. Read the end of large files only, and cache by file size.
 - **Match the design.** The popover uses a 16 pt content edge, a 16 pt icon column with text from 40 pt, a 4 pt spacing rhythm, and 11/12/13/14 pt type. Colours live in `Theme`.
-- **Screenshots come from sample data.** Run `make snapshot`, and never commit screenshots of real sessions.
+- **No hard-coded UI text.** Wrap user-visible strings in `L.t` / `L.f` and add the Chinese translation.
+- **Screenshots come from sample data.** Run `make snapshot` (English) and `make snapshot-zh` (Chinese), and never commit screenshots of real sessions.
 
 ## Pull requests
 

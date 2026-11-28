@@ -31,7 +31,7 @@ AgentTracker is a small native menu bar app that answers those questions at a gl
   - its status: running, waiting for you, or done;
   - what it is doing right now, such as *"Split token validation · Edit auth.ts"*;
   - how long it has been at it.
-- **Waiting-for-you highlight.** A thread blocked on a permission prompt gets an amber row and a menu bar dot. Click **处理** (Handle) to jump to the agent's app.
+- **Waiting-for-you highlight.** A thread blocked on a permission prompt gets an amber row and a menu bar dot. Click **Review** to jump to the agent's app.
 - **5-hour and weekly quotas** for all three agents in one table:
   - remaining percentage and reset time for each window;
   - a pace marker showing where you *should* be if you spread usage evenly;
@@ -41,8 +41,7 @@ AgentTracker is a small native menu bar app that answers those questions at a gl
 - **Notifications** when an agent starts waiting for you, or when any quota drops below 20%. Each can be switched off.
 - **Light on resources.** Native SwiftUI with no dependencies. Logs are read incrementally from the end and cached until they change.
 
-> [!NOTE]
-> The interface is currently in Simplified Chinese. English localization is on the [roadmap](#roadmap).
+- **English and Simplified Chinese.** The app follows your macOS language; see [Language](#language) to override it.
 
 ## Supported agents
 
@@ -124,7 +123,7 @@ ln -s "$(command -v claude)" ~/.local/bin/claude
 }
 ```
 
-The script also prints a compact status line (`Opus · 5h 剩 81% · 周 剩 89%`). If you already have a status line, call the script from yours and pass the same stdin to it.
+The script also prints a compact status line, for example `Opus · 5h 81% left · wk 89% left`. If you already have a status line, call the script from yours and pass the same stdin to it.
 
 ### 3. Codex
 
@@ -139,7 +138,7 @@ The script also prints a compact status line (`Opus · 5h 剩 81% · 周 剩 89%
 | | |
 |---|---|
 | **Threads** | The Antigravity app and the `agy` CLI each keep `conversation_summaries.db` (`~/.gemini/antigravity/` and `~/.gemini/antigravity-cli/`) with each conversation's title and run status. Activity comes from the readable thinking summary and latest tool call in `brain/<conversation>/.system_generated/logs/transcript.jsonl`. |
-| **Quota** | `agy -p /usage --output-format json`. This is a local slash command and uses no tokens. Each model group (Gemini; Claude + GPT) has its own 5-hour and weekly limit, and AgentTracker shows both. A window you haven't used this period shows as 未使用 (unused). |
+| **Quota** | `agy -p /usage --output-format json`. This is a local slash command and uses no tokens. Each model group (Gemini; Claude + GPT) has its own 5-hour and weekly limit, and AgentTracker shows both. A window you haven't used this period shows as *Unused*. |
 | **You need** | The `agy` CLI ([install guide](https://antigravity.google)), signed in. Check with `agy -p /usage`. |
 
 ### 5. Verify everything
@@ -151,18 +150,18 @@ make dump
 This prints exactly what the app sees, without opening the UI:
 
 ```
-[CC] 运行中  Refactor auth middleware  —  Split token validation · Edit auth.ts  (12m)
+[CC] Running  Refactor auth middleware  —  Split token validation · Edit auth.ts  (12m)
 
-Claude Code 额度
-    5h: 剩 81% 4h18m 后重置  周: 剩 89% 周一 20:00 重置
-Codex 额度
-  Plus 套餐  5h: 剩 100% 3h08m 后重置  周: 剩 76% 周三 09:01 重置
-Antigravity 额度
-  Gemini 模型组  5h: 剩 99% 4h35m 后重置  周: 剩 99% 周五 15:30 重置
-  Claude 和 GPT 模型组  5h: 未使用  周: 未使用
+Claude Code quota
+    5h: 81% left, resets in 4h18m  weekly: 89% left, resets Mon 20:00
+Codex quota
+  Plus plan  5h: 100% left, resets in 3h08m  weekly: 76% left, resets Wed 09:01
+Antigravity quota
+  Gemini models  5h: 99% left, resets in 4h35m  weekly: 99% left, resets Fri 15:30
+  Claude and GPT models  5h: Unused  weekly: Unused
 ```
 
-An error line under an agent tells you what to fix, for example `没找到 agy 命令` ("agy command not found").
+An error line under an agent tells you what to fix, for example `error: agy command not found`.
 
 ## Using it
 
@@ -174,28 +173,39 @@ An error line under an agent tells you what to fix, for example `没找到 agy �
 | bars + **4** | 4 threads running; each bar's height follows that agent's thread count (Claude Code, Codex, Antigravity, left to right) |
 | bars + **5** + amber dot | At least one agent is waiting for you |
 
-### Activity tab (活动)
+### Activity tab
 
 - **Quota strip** at the top: the 5-hour and weekly remaining share for each agent. For Antigravity it shows the tighter of its two model groups. Numbers turn red below 20%.
 - **Thread list** grouped by agent. Each row shows status dot, title, current activity, status and elapsed time. Hover a row for the full text and working directory.
-- **Click a row** to bring that agent's desktop app to the front. Rows waiting for you are highlighted, with a **处理** (Handle) button.
+- **Click a row** to bring that agent's desktop app to the front. Rows waiting for you are highlighted, with a **Review** button.
 - Finished threads stay for 30 minutes, then drop off.
 
-### Quota tab (额度)
+### Quota tab
 
 One row per agent, or per model group for Antigravity:
 - the remaining percentage and a bar for each window;
 - the reset time, as a countdown when under 24 hours, otherwise weekday and time;
-- the **white pace marker**, which shows how much *would* be left now if you used the window evenly. A bar ending left of the marker means you are using quota faster than the window allows. The note then turns amber (偏快, "fast") or red (会先用完, "will run out before reset").
+- the **white pace marker**, which shows how much *would* be left now if you used the window evenly. A bar ending left of the marker means you are using quota faster than the window allows. The note then turns amber (*fast*) or red (*runs out*, meaning it will run out before the reset).
+- A window you haven't touched this period shows as *Unused*.
 
 ### Settings (gear menu)
 
-- **立即刷新**: refresh now.
-- **有 Agent 等你确认时通知**: notify when an agent is waiting for you.
-- **额度低于 20% 时通知**: notify when a quota drops below 20%.
-- **退出 AgentTracker**: quit.
+- **Refresh now**
+- **Notify when an agent is waiting for you**
+- **Notify when a quota drops below 20%**
+- **Quit AgentTracker**
 
 Threads refresh every 5 seconds and quotas every 2 minutes.
+
+### Language
+
+AgentTracker is available in English and Simplified Chinese and follows the language order in **System Settings → General → Language & Region**. To use a different language for AgentTracker only, add it under **Applications** on that page, or run:
+
+```bash
+defaults write io.github.nickeilf.agenttracker AppleLanguages -array zh-Hans   # or en
+```
+
+Then quit and reopen the app. Translations live in `Resources/<language>.lproj/Localizable.strings`. New languages are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 ## Privacy
 
@@ -207,7 +217,7 @@ Threads refresh every 5 seconds and quotas every 2 minutes.
 ## Troubleshooting
 
 <details>
-<summary><b>A quota cell shows "没找到 … 命令" (command not found)</b></summary>
+<summary><b>A quota cell shows "… command not found"</b></summary>
 
 The CLI isn't in any of the folders listed in [step 1](#1-make-sure-the-clis-can-be-found). Symlink it into `~/.local/bin`.
 </details>
@@ -251,6 +261,7 @@ Sources/AgentTracker/
 ├── ClaudeQuota.swift       Claude Code quota (claude /usage, optional status line cache)
 ├── Views.swift             Popover UI
 ├── Snapshot.swift          Sample data and README image rendering
+├── Localization.swift      L.t / L.f lookups; English text is the key
 ├── Models.swift            Agents, threads, quota windows
 └── Util.swift              Process runner, log tailing, read-only SQLite, formatting
 ```
@@ -259,7 +270,8 @@ All agent formats used here are **undocumented local formats** that can change w
 
 ## Roadmap
 
-- [ ] English UI (and localization in general)
+- [x] English UI, with Simplified Chinese
+- [ ] More languages
 - [ ] "Waiting for you" for Antigravity, and verified approval events for the Codex desktop app
 - [ ] Click a thread to open that exact conversation or terminal, not just the app
 - [ ] Notarized builds and a Homebrew cask

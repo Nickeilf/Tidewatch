@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- English interface. The app follows the macOS language and falls back to English; Simplified Chinese is still included.
+- `--snapshot <dir> --lang zh-Hans` renders the screenshots in Chinese.
+
+### Changed
+- Wider tab buttons and elapsed-time column so that English labels fit.
+- The optional status line script now prints English (`Opus · 5h 81% left · wk 89% left`).
+
+### Fixed
+- The status line script printed nothing because of a Python syntax error in its output line.
+
 ## [0.1.0] - 2026-11-28
 
 First release.

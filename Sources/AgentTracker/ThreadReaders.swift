@@ -134,7 +134,7 @@ enum ClaudeThreads {
                 let p = cache.value(for: path) { parse(path, cwd: cwd) }
                 switch status {
                 case .running: activity = p.running.line
-                case .waiting: activity = "想要" + (p.waitingAction ?? p.running.action ?? "继续")
+                case .waiting: activity = L.f("Wants to: %@", p.waitingAction ?? p.running.action ?? L.t("continue"))
                 case .done: activity = p.finalText ?? p.running.line
                 }
             }
@@ -219,22 +219,22 @@ enum ClaudeThreads {
         switch name {
         case "Bash":
             if let d = str("description") { return Fmt.oneLine(d, max: 70) }
-            return "运行 " + Fmt.oneLine(str("command") ?? "", max: 60)
-        case "Edit", "MultiEdit", "Write", "NotebookEdit": return "编辑 " + file("file_path")
-        case "Read": return "读取 " + file("file_path")
-        case "Grep", "Glob": return "搜索 " + (str("pattern") ?? "")
-        case "WebFetch": return "读网页"
-        case "WebSearch": return "搜索网页 " + (str("query") ?? "")
-        case "Task", "Agent": return "子任务：" + (str("description") ?? "")
-        case "Skill": return "加载技能 " + (str("skill") ?? "")
+            return L.f("Run %@", Fmt.oneLine(str("command") ?? "", max: 60))
+        case "Edit", "MultiEdit", "Write", "NotebookEdit": return L.f("Edit %@", file("file_path"))
+        case "Read": return L.f("Read %@", file("file_path"))
+        case "Grep", "Glob": return L.f("Search %@", str("pattern") ?? "")
+        case "WebFetch": return L.t("Read web page")
+        case "WebSearch": return L.f("Web search %@", str("query") ?? "")
+        case "Task", "Agent": return L.f("Subtask: %@", str("description") ?? "")
+        case "Skill": return L.f("Load skill %@", str("skill") ?? "")
         case "ToolSearch", "TodoWrite", "AskUserQuestion", "ExitPlanMode", "EnterPlanMode": return nil
         default: break
         }
         if name.hasPrefix("mcp__ccd_") || name.hasPrefix("mcp__visualize__read_me") { return nil }
-        if name.hasPrefix("mcp__Claude_Browser__") || name.hasPrefix("mcp__claude-in-chrome__") { return "操作浏览器" }
-        if name == "Artifact" { return "发布页面" }
+        if name.hasPrefix("mcp__Claude_Browser__") || name.hasPrefix("mcp__claude-in-chrome__") { return L.t("Use browser") }
+        if name == "Artifact" { return L.t("Publish page") }
         let short = name.split(separator: "__").last.map(String.init) ?? name
-        return "调用 " + short
+        return L.f("Call %@", short)
     }
 }
 
@@ -338,7 +338,7 @@ enum CodexThreads {
         } else if let started {
             status = waitingSince != nil ? .waiting : .running
             since = started
-            activity = status == .waiting ? "等你批准：" + (action ?? "") : current.line
+            activity = status == .waiting ? L.f("Waiting for approval: %@", action ?? "") : current.line
         } else {
             return nil
         }
@@ -358,19 +358,19 @@ enum CodexThreads {
         if let title = args["title"] as? String, !title.isEmpty { return Fmt.oneLine(title, max: 70) }
         if let title = firstMatch(#"title\s*:\s*"((?:[^"\\]|\\.)+)""#, in: input) { return Fmt.oneLine(title, max: 70) }
 
-        if let cmd = args["cmd"] as? String ?? args["command"] as? String { return "运行 " + Fmt.oneLine(cmd, max: 60) }
+        if let cmd = args["cmd"] as? String ?? args["command"] as? String { return L.f("Run %@", Fmt.oneLine(cmd, max: 60)) }
         if let parts = args["command"] as? [String] {
             let joined = parts.count >= 3 && parts[1] == "-lc" ? parts[2] : parts.joined(separator: " ")
-            return "运行 " + Fmt.oneLine(joined, max: 60)
+            return L.f("Run %@", Fmt.oneLine(joined, max: 60))
         }
-        if let cmd = firstMatch(#"cmd\s*:\s*"((?:[^"\\]|\\.)+)""#, in: input) { return "运行 " + Fmt.oneLine(cmd, max: 60) }
+        if let cmd = firstMatch(#"cmd\s*:\s*"((?:[^"\\]|\\.)+)""#, in: input) { return L.f("Run %@", Fmt.oneLine(cmd, max: 60)) }
         if name == "apply_patch" || input.contains("*** Begin Patch") {
             let file = input.split(separator: "\n").first { $0.hasPrefix("*** Update File:") || $0.hasPrefix("*** Add File:") }
                 .map { String($0.split(separator: ":", maxSplits: 1).last ?? "").trimmingCharacters(in: .whitespaces) }
-            return "编辑 " + (file.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "文件")
+            return L.f("Edit %@", file.map { URL(fileURLWithPath: $0).lastPathComponent } ?? L.t("file"))
         }
-        if name.contains("search") || name.contains("web") { return "查资料" }
-        return "调用 " + name
+        if name.contains("search") || name.contains("web") { return L.t("Research") }
+        return L.f("Call %@", name)
     }
 
     private static func firstMatch(_ pattern: String, in s: String) -> String? {
@@ -416,14 +416,14 @@ enum AntigravityThreads {
                 }
                 let workspace = workspacePath(r["workspace_uris"])
                 let title = [r["title"], r["preview"]].compactMap { $0 }.first { !$0.isEmpty }.map { Fmt.oneLine($0, max: 60) }
-                    ?? workspace.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Antigravity 对话"
+                    ?? workspace.map { URL(fileURLWithPath: $0).lastPathComponent } ?? L.t("Antigravity conversation")
 
                 let transcript = "\(root)/brain/\(id)/.system_generated/logs/transcript.jsonl"
                 let act = FileManager.default.fileExists(atPath: transcript)
                     ? cache.value(for: transcript) { parse(transcript) } : Activity()
                 var activity = act.line
                 if activity.isEmpty {
-                    activity = "第 \(r["step_count"] ?? "0") 步"
+                    activity = L.f("Step %@", r["step_count"] ?? "0")
                     if let workspace { activity += " · " + Fmt.path(workspace, cwd: nil) }
                 }
                 result.append(AgentThread(id: "ag-" + id, agent: .antigravity, title: title, activity: activity,
@@ -457,15 +457,15 @@ enum AntigravityThreads {
             (args[k] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
         }
         switch name {
-        case "run_command": return "运行 " + Fmt.oneLine(arg("CommandLine").isEmpty ? arg("command") : arg("CommandLine"), max: 60)
-        case "read_file", "view_file": return "读取 " + URL(fileURLWithPath: arg("Path").isEmpty ? arg("AbsolutePath") : arg("Path")).lastPathComponent
-        case "search_web": return "搜索网页"
+        case "run_command": return L.f("Run %@", Fmt.oneLine(arg("CommandLine").isEmpty ? arg("command") : arg("CommandLine"), max: 60))
+        case "read_file", "view_file": return L.f("Read %@", URL(fileURLWithPath: arg("Path").isEmpty ? arg("AbsolutePath") : arg("Path")).lastPathComponent)
+        case "search_web": return L.t("Web search")
         case "write_to_file", "replace_file_content", "multi_replace_file_content", "edit_file":
             let f = ["TargetFile", "Path", "AbsolutePath"].map(arg).first { !$0.isEmpty } ?? ""
-            return "编辑 " + URL(fileURLWithPath: f).lastPathComponent
-        case "grep_search", "find_by_name", "codebase_search": return "搜索代码"
-        case let n where n.hasPrefix("browser"): return "操作浏览器"
-        default: return "调用 " + name
+            return L.f("Edit %@", URL(fileURLWithPath: f).lastPathComponent)
+        case "grep_search", "find_by_name", "codebase_search": return L.t("Search code")
+        case let n where n.hasPrefix("browser"): return L.t("Use browser")
+        default: return L.f("Call %@", name)
         }
     }
 

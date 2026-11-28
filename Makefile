@@ -1,4 +1,4 @@
-.PHONY: build app install run test dump snapshot clean
+.PHONY: build app install run test dump snapshot snapshot-zh clean
 
 build:          ## Compile a release binary
 	swift build -c release
@@ -19,8 +19,11 @@ test:           ## Run unit tests
 dump: build     ## Print what AgentTracker reads on this Mac, without the UI
 	.build/release/AgentTracker --dump
 
-snapshot: build ## Re-render the README screenshots from sample data
+snapshot: build ## Re-render the English README screenshots from sample data
 	.build/release/AgentTracker --snapshot docs/images
+
+snapshot-zh: build ## Re-render the Chinese README screenshots
+	.build/release/AgentTracker --snapshot docs/images/zh --lang zh-Hans
 
 clean:
 	rm -rf .build build

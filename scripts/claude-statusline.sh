@@ -16,9 +16,9 @@ import json, sys
 d = json.load(sys.stdin)
 r = d.get("rate_limits") or {}
 parts = [(d.get("model") or {}).get("display_name", "")]
-for key, label in (("five_hour", "5h"), ("seven_day", "周")):
-    w = r.get(key) or {}
-    if w.get("used_percentage") is not None:
-        parts.append(f"{label} 剩 {100 - w[\"used_percentage\"]:.0f}%")
+for key, label in (("five_hour", "5h"), ("seven_day", "wk")):
+    used = (r.get(key) or {}).get("used_percentage")
+    if used is not None:
+        parts.append("%s %.0f%% left" % (label, 100 - used))
 print(" · ".join(p for p in parts if p))
 ' 2>/dev/null
