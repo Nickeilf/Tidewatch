@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Quota bars with a pace marker were drawn thicker than the others; all bars are now the same thin height, with the marker sticking out above and below.
+
 ## [0.7.1] - 2026-11-28
 
 ### Fixed

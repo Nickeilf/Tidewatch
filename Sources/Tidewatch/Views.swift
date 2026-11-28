@@ -507,8 +507,9 @@ struct WindowCell: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.track)
-                    Capsule().fill(barColor).frame(width: geo.size.width * CGFloat(window?.remaining ?? 0))
+                    // Fixed height: the taller pace marker must not stretch the bar.
+                    Capsule().fill(Theme.track).frame(height: 5)
+                    Capsule().fill(barColor).frame(width: geo.size.width * CGFloat(window?.remaining ?? 0), height: 5)
                     if let pace = window?.pace {
                         // Outlined in the panel colour so it stays visible on any fill; kept inside the bar's ends.
                         RoundedRectangle(cornerRadius: 1).fill(Theme.text)
