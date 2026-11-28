@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Light mode. The popover follows the macOS appearance instead of always being dark. Codex's colour is black in light mode and white in dark mode, like its logo.
+- README screenshots come in light and dark versions, and GitHub shows the one that matches the reader's theme.
+
+### Changed
+- The quota footer says "Line" rather than "White line", since the marker is dark in light mode.
+
 ## [0.7.4] - 2026-11-28
 
 ### Changed

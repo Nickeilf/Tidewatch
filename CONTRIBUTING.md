@@ -57,11 +57,11 @@ To add a language:
 - **Read-only, local, no credentials.** Readers may read the agent's own files and run its own CLI. They must not read tokens or the Keychain, call private HTTP APIs directly, or write to the agent's files.
 - **Fail soft.** A format change should leave a field empty or show a short error, never crash or block the UI. Long-running work stays off the main thread, and child processes always have a timeout.
 - **Keep it cheap.** Readers run every 5 seconds. Read the end of large files only, and cache by file size.
-- **Match the design.** The popover uses a 16 pt content edge, a 16 pt icon column with text from 40 pt, a 4 pt spacing rhythm, and 11/12/13/14 pt type. Colours live in `Theme`.
+- **Match the design.** The popover uses a 16 pt content edge, a 16 pt icon column with text from 40 pt, a 4 pt spacing rhythm, and 11/12/13/14 pt type. Colours live in `Theme`, each with a light and a dark value; never hard-code a colour in a view.
 - **No hard-coded UI text.** Wrap user-visible strings in `L.t` / `L.f` and add the Chinese translation.
 - **No third-party logos in the repo.** Agent icons are read at runtime from the installed apps; README images use the initials.
 - **Tests never touch real data.** Every test class subclasses `IsolatedTestCase`. Under XCTest, `Paths.dataDir` is a throwaway temp folder instead of `~/.tidewatch`. Put fixtures in `fixture(_:)`, never under `~/.claude`, `~/.codex`, `~/.gemini` or `~/.tidewatch`. `IsolationTests` fails if any data path points at real user data.
-- **Screenshots come from sample data.** Run `make snapshot` (English) and `make snapshot-zh` (Chinese), and never commit screenshots of real sessions.
+- **Screenshots come from sample data.** Run `make snapshot` (English) and `make snapshot-zh` (Chinese). Each writes dark images and `-light` versions; check both. Never commit screenshots of real sessions.
 
 ## Pull requests
 

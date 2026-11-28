@@ -39,7 +39,7 @@
 "%@ plan" = "%@ 套餐";
 "Gemini models" = "Gemini 模型组";
 "Claude and GPT models" = "Claude 和 GPT 模型组";
-"White line = where you'd be at an even pace" = "白线 = 匀速消耗时此刻应剩的量";
+"Line = where you'd be at an even pace" = "竖线 = 匀速消耗时此刻应剩的量";
 "Reset" = "已重置";
 "resets in %@" = "%@ 后重置";
 "resets %@" = "%@ 重置";

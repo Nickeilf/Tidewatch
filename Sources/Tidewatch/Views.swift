@@ -34,7 +34,6 @@ struct PopoverView: View {
         .background { if !isSnapshot { WindowFitter() } }
         .background(Theme.surface)
         .foregroundStyle(Theme.text)
-        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -61,7 +60,7 @@ struct WindowFitter: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window = self.window else { return }
                 // Even mid-resize, any uncovered area shows the popover color instead of see-through.
-                window.backgroundColor = NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1F / 255, alpha: 1)
+                window.backgroundColor = Theme.surfaceNS
                 let target = self.bounds.height
                 guard target > 0, abs(window.contentLayoutRect.height - target) > 0.5 else { return }
                 var frame = window.frame
@@ -99,7 +98,8 @@ struct Monogram: View {
     private var box: some View {
         Text(agent.mono)
             .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(Color(hex: 0x141416))
+            // Codex's box is black in light mode, so its letters take the background colour instead.
+            .foregroundStyle(agent == .codex ? Theme.surface : Color(hex: 0x141416))
             .frame(width: 16, height: 16)
             .background(agent.color, in: RoundedRectangle(cornerRadius: 4))
     }
@@ -153,7 +153,7 @@ struct Header: View {
         return Button { tab = value } label: {
             Text(title)
                 .font(.system(size: 12, weight: on ? .semibold : .medium))
-                .foregroundStyle(on ? Theme.text : Color(hex: 0xB4B4BC))
+                .foregroundStyle(on ? Theme.text : Theme.textTab)
                 .frame(width: 58, height: 24)
                 .background(on ? Theme.controlOn : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
@@ -243,7 +243,7 @@ struct QuotaStrip: View {
             Text(label).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
             Text(w.map { percent($0.remaining) } ?? "—")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(w?.isLow == true ? Theme.redText : Color(hex: 0xE6E6EA))
+                .foregroundStyle(w?.isLow == true ? Theme.redText : Theme.text)
         }
     }
 }
@@ -391,7 +391,7 @@ struct ThreadRow: View {
             }
             Text(thread.status.label)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(thread.status.color)
+                .foregroundStyle(thread.status == .waiting ? Theme.amberText : thread.status.color)
                 .frame(width: 52, alignment: .trailing)
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 Text(elapsed)
@@ -411,7 +411,7 @@ struct ThreadRow: View {
 
     private var rowBackground: Color {
         if thread.status == .waiting { return Theme.amberRow }
-        return hover ? Color.white.opacity(0.04) : .clear
+        return hover ? Theme.hover : .clear
     }
 
     private var elapsed: String {
@@ -538,11 +538,11 @@ struct WindowCell: View {
     }
     private var noteColor: Color {
         guard let w = window, !w.unused else { return Theme.textMuted }
-        return w.isLow ? Theme.redText : (w.isFast ? Theme.amber : Theme.textSecondary)
+        return w.isLow ? Theme.redText : (w.isFast ? Theme.amberText : Theme.textSecondary)
     }
     private var barColor: Color {
         guard let w = window else { return Theme.track }
-        return w.unused ? Color(hex: 0x5A5A62) : (w.isLow ? Theme.red : color)
+        return w.unused ? Theme.trackUnused : (w.isLow ? Theme.red : color)
     }
 }
 
@@ -565,7 +565,7 @@ struct Footer: View {
                 Text("~/.tidewatch/history.json").font(.system(size: 11, design: .monospaced))
             } else {
                 RoundedRectangle(cornerRadius: 1).fill(Theme.text).frame(width: 2, height: 10)
-                Text(L.t("White line = where you'd be at an even pace"))
+                Text(L.t("Line = where you'd be at an even pace"))
                 Spacer()
                 if store.loadingQuotas { Text(L.t("Refreshing…")) }
                 else if let t = store.quotas.values.map(\.updatedAt).min() {

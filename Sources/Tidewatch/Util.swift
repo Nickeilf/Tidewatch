@@ -1,29 +1,53 @@
+import AppKit
 import Foundation
 import SQLite3
 import SwiftUI
 
 // MARK: - Colors from the design
 
+/// Every colour has a light and a dark value and follows the system appearance.
 enum Theme {
-    static let surface = Color(hex: 0x1C1C1F)
-    static let panel = Color(hex: 0x242428)
-    static let control = Color(hex: 0x2A2A2E)
-    static let controlOn = Color(hex: 0x45454C)
-    static let hairline = Color(hex: 0x2E2E33)
-    static let track = Color(hex: 0x3A3A40)
-    static let text = Color(hex: 0xF2F2F4)
-    static let textLabel = Color(hex: 0xC8C8CE)
-    static let textSecondary = Color(hex: 0xA1A1AA)
-    static let textMuted = Color(hex: 0x8E8E96)
-    static let green = Color(hex: 0x5BD68C)
-    static let amber = Color(hex: 0xF5B544)
-    static let amberRow = Color(hex: 0x2A2517)
-    static let red = Color(hex: 0xFF7A6B)
-    static let redText = Color(hex: 0xFF9A8E)
-    static let redBorder = Color(hex: 0x6B3A34)
+    static let surface = Color.adaptive(light: 0xF4F4F6, dark: 0x1C1C1F)
+    static let panel = Color.adaptive(light: 0xFFFFFF, dark: 0x242428)
+    static let control = Color.adaptive(light: 0xE6E6EA, dark: 0x2A2A2E)
+    static let controlOn = Color.adaptive(light: 0xFFFFFF, dark: 0x45454C)
+    static let hairline = Color.adaptive(light: 0xE0E0E5, dark: 0x2E2E33)
+    static let track = Color.adaptive(light: 0xE4E4E9, dark: 0x3A3A40)
+    static let trackUnused = Color.adaptive(light: 0xCDCDD3, dark: 0x5A5A62)
+    static let text = Color.adaptive(light: 0x1D1D1F, dark: 0xF2F2F4)
+    static let textLabel = Color.adaptive(light: 0x3C3C43, dark: 0xC8C8CE)
+    static let textTab = Color.adaptive(light: 0x5C5C64, dark: 0xB4B4BC)
+    static let textSecondary = Color.adaptive(light: 0x66666E, dark: 0xA1A1AA)
+    static let textMuted = Color.adaptive(light: 0x86868E, dark: 0x8E8E96)
+    static let green = Color.adaptive(light: 0x20A857, dark: 0x5BD68C)
+    static let amber = Color.adaptive(light: 0xE09B1F, dark: 0xF5B544)
+    static let amberText = Color.adaptive(light: 0xB87400, dark: 0xF5B544)
+    static let amberRow = Color.adaptive(light: 0xFFF5DD, dark: 0x2A2517)
+    static let red = Color.adaptive(light: 0xE5543F, dark: 0xFF7A6B)
+    static let redText = Color.adaptive(light: 0xD03F2C, dark: 0xFF9A8E)
+    static let redBorder = Color.adaptive(light: 0xF0C2BB, dark: 0x6B3A34)
+    static let hover = Color.adaptive(light: 0x000000, dark: 0xFFFFFF).opacity(0.04)
+    /// The popover background as an AppKit colour, for the window behind the SwiftUI content.
+    static let surfaceNS = NSColor.adaptive(light: 0xF4F4F6, dark: 0x1C1C1F)
+}
+
+extension NSColor {
+    convenience init(hex: UInt32) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
+    /// Resolves to `light` or `dark` with the appearance it is drawn in.
+    static func adaptive(light: UInt32, dark: UInt32) -> NSColor {
+        NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(hex: dark) : NSColor(hex: light)
+        }
+    }
 }
 
 extension Color {
+    static func adaptive(light: UInt32, dark: UInt32) -> Color { Color(nsColor: .adaptive(light: light, dark: dark)) }
+
     init(hex: UInt32) {
         self.init(.sRGB,
                   red: Double((hex >> 16) & 0xFF) / 255,

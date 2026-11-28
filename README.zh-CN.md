@@ -17,7 +17,7 @@
 
 [English](README.md) · **简体中文**
 
-<img src="docs/images/zh/screenshot.png" alt="Tidewatch：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="920">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/screenshot-light.png"><img src="docs/images/zh/screenshot.png" alt="Tidewatch：活动页按 Agent 列出运行中的线程，额度页显示 5 小时和每周额度" width="920"></picture>
 
 </div>
 
@@ -48,6 +48,7 @@ Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服�
 - ⏱️ **匀速线**：一眼看出会不会在重置前用完。
 - 📈 **用量统计**：每个 5 小时窗口、每一周实际用掉了多少，看看自己有没有把额度用足。
 - 📍 **有信息量的菜单栏图标**：每个 Agent 一根竖条，颜色跟它的 logo 一致，高度就是它正在跑的线程数。
+- 🌗 **浅色和深色**，跟随 macOS 外观设置。
 - 🌏 **中英文界面**，跟随 macOS 系统语言。
 - 🪶 **很轻**：原生 SwiftUI，零依赖，日志增量读取。
 
@@ -153,7 +154,7 @@ make dump      # 不开界面，直接打印读到的线程和额度
 | 菜单栏图标 | 含义 |
 |---|---|
 | 灰色圆点 | 没有任务在跑 |
-| 竖条 + `4` | 4 个线程在跑。每个 Agent 一根竖条，颜色跟它的 logo 一致（Claude Code、Codex、Antigravity），越高线程越多 |
+| 竖条 + `4` | 4 个线程在跑。每个 Agent 一根竖条，颜色跟它的 logo 一致（Claude Code 橙色、Codex 黑或白、Antigravity 蓝色），越高线程越多 |
 | 竖条 + `5` + 🟡 | 有 Agent 在等你 |
 
 **活动页**：顶部是额度条，下面按 Agent 分组列出实时线程。每个 Agent 用它自己的 App 图标标识，图标直接取自你 Mac 上安装的那个 App；没装的话就显示带首字母的彩色方块（截图里就是这种）。
@@ -161,15 +162,15 @@ make dump      # 不开界面，直接打印读到的线程和额度
 - 已完成的线程收进底部的**已完成**分组，点一下展开，展开状态会记住，30 分钟后自动消失。
 
 **额度页**：每个窗口的剩余比例和重置时间。
-- 白线表示匀速使用时此刻应该剩多少。
-- 进度条停在白线左边，说明用得偏快，提示会变成琥珀色「偏快」或红色「会先用完」。
+- 竖线表示匀速使用时此刻应该剩多少。
+- 进度条停在竖线左边，说明用得偏快，提示会变成琥珀色「偏快」或红色「会先用完」。
 
 **统计页**：最近 7 天每个 5 小时窗口一根柱子，柱子高度是这个窗口的最高用量。
 - 柱子下面：一共几个窗口、平均用了多少、有几个用满了。
 - 右边：本周到目前为止用了多少，以及上周一共用了多少。
 - Codex 的历史会从它自己的日志里重建，所以马上就有数据。Claude Code 和 Antigravity 从 Tidewatch 开始运行的那一刻起开始积累。
 
-<p align="center"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/stats-light.png"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></picture></p>
 
 **⚙️ 菜单**：立即刷新、分别开关两种通知、退出。线程每 5 秒刷新，额度每 2 分钟刷新。
 

@@ -17,7 +17,7 @@ See what each agent is working on, which one needs you, and how much 5-hour and 
 
 **English** · [简体中文](README.zh-CN.md)
 
-<img src="docs/images/screenshot.png" alt="Tidewatch: the Activity tab lists live threads per agent, the Quota tab shows 5-hour and weekly limits" width="920">
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/screenshot-light.png"><img src="docs/images/screenshot.png" alt="Tidewatch: the Activity tab lists live threads per agent, the Quota tab shows 5-hour and weekly limits" width="920"></picture>
 
 </div>
 
@@ -48,6 +48,7 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 - ⏱️ **A pace marker** shows whether you'll run out before the reset.
 - 📈 **Usage history.** How much of every 5-hour window and every week you actually used, so you know whether you're leaving quota on the table.
 - 📍 **A menu bar icon that means something.** One bar per agent in its logo's colour, height = active threads.
+- 🌗 **Light and dark**, following your macOS appearance.
 - 🌏 **English and 简体中文**, following your macOS language.
 - 🪶 **Tiny.** Native SwiftUI with zero dependencies; reads logs incrementally.
 
@@ -153,7 +154,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 | Menu bar icon | Meaning |
 |---|---|
 | grey dots | Nothing running |
-| bars + `4` | 4 threads running. One bar per agent, in its logo's colour (Claude Code, Codex, Antigravity); taller means more threads |
+| bars + `4` | 4 threads running. One bar per agent, in its logo's colour (Claude Code orange, Codex black or white, Antigravity blue); taller means more threads |
 | bars + `5` + 🟡 | An agent is waiting for you |
 
 **Activity tab.** The quota strip sits on top, with live threads grouped by agent below. Each agent is marked with its own app icon, taken from the app installed on your Mac; if the app isn't installed, a coloured box with its initials is shown instead (as in the screenshots).
@@ -161,7 +162,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 - Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 
 **Quota tab.** Remaining share and reset time for each window.
-- The white marker shows where you'd be at an even pace.
+- The marker line shows where you'd be at an even pace.
 - A bar left of the marker means you're burning fast. The note then turns amber (*fast*) or red (*runs out* before the reset).
 
 **Stats tab.** One bar per 5-hour window over the last 7 days, with the bar height showing that window's peak use.
@@ -169,7 +170,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 - On the right: this week's usage so far and last week's total.
 - Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.
 
-<p align="center"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
 **⚙️ menu.** Refresh, toggle each notification type, or quit. Threads refresh every 5 s and quotas every 2 min.
 

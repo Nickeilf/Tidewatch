@@ -24,9 +24,9 @@ enum AgentKind: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        // Taken from each app's icon: Claude's orange, ChatGPT/Codex's monochrome, Antigravity's blue.
+        // Taken from each app's icon: Claude's orange, ChatGPT/Codex's monochrome (black on light, white on dark), Antigravity's blue.
         case .claude: return Color(hex: 0xE8744A)
-        case .codex: return Color(hex: 0xE6E6EA)
+        case .codex: return Color.adaptive(light: 0x2B2B30, dark: 0xE6E6EA)
         case .antigravity: return Color(hex: 0x5B9DF5)
         }
     }

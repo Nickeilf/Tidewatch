@@ -12,20 +12,23 @@ enum Snapshot {
         let store = Store(sample: ())
         try? FileManager.default.createDirectory(atPath: outputDir, withIntermediateDirectories: true)
 
-        let pair = HStack(alignment: .top, spacing: 32) {
-            framed(PopoverView(initialTab: .activity))
-            framed(PopoverView(initialTab: .quota))
-        }
-        .padding(40)
-        .background(Color(hex: 0x0F1115))
+        // Dark images keep their plain names; light ones get a "-light" suffix. The README picks one by the reader's theme.
+        for scheme in [ColorScheme.dark, .light] {
+            let suffix = scheme == .dark ? "" : "-light"
+            let backdrop = scheme == .dark ? Color(hex: 0x0F1115) : Color(hex: 0xE4E6EB)
+            let pair = HStack(alignment: .top, spacing: 32) {
+                framed(PopoverView(initialTab: .activity), scheme)
+                framed(PopoverView(initialTab: .quota), scheme)
+            }
+            .padding(40)
+            .background(backdrop)
 
-        write(pair, store: store, to: outputDir + "/screenshot.png")
-        write(framed(PopoverView(initialTab: .activity)).padding(32).background(Color(hex: 0x0F1115)),
-              store: store, to: outputDir + "/activity.png")
-        write(framed(PopoverView(initialTab: .quota)).padding(32).background(Color(hex: 0x0F1115)),
-              store: store, to: outputDir + "/quota.png")
-        write(framed(PopoverView(initialTab: .stats)).padding(32).background(Color(hex: 0x0F1115)),
-              store: store, to: outputDir + "/stats.png")
+            write(pair, store: store, scheme: scheme, to: outputDir + "/screenshot\(suffix).png")
+            for (tab, name) in [(Tab.activity, "activity"), (.quota, "quota"), (.stats, "stats")] {
+                write(framed(PopoverView(initialTab: tab), scheme).padding(32).background(backdrop),
+                      store: store, scheme: scheme, to: outputDir + "/\(name)\(suffix).png")
+            }
+        }
         menuBar(to: outputDir + "/menubar.png")
     }
 
@@ -86,17 +89,21 @@ enum Snapshot {
         print("Wrote \(path)")
     }
 
-    private static func framed<V: View>(_ v: V) -> some View {
+    private static func framed<V: View>(_ v: V, _ scheme: ColorScheme) -> some View {
         v.clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0x34343A)))
-            .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: scheme == .dark ? 0x34343A : 0xD2D2D8)))
+            .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.16), radius: 24, y: 12)
     }
 
     @MainActor
-    private static func write<V: View>(_ view: V, store: Store, to path: String) {
-        let renderer = ImageRenderer(content: view.environmentObject(store).environment(\.isSnapshot, true))
+    private static func write<V: View>(_ view: V, store: Store, scheme: ColorScheme, to path: String) {
+        let renderer = ImageRenderer(content: view.environmentObject(store).environment(\.isSnapshot, true)
+            .environment(\.colorScheme, scheme))
         renderer.scale = 2
-        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+        // Theme colours are AppKit dynamic colours, resolved with the current drawing appearance.
+        var image: NSImage?
+        NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance { image = renderer.nsImage }
+        guard let image, let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
             print("Could not render \(path)"); return
         }
