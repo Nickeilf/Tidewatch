@@ -54,11 +54,11 @@ Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服�
 
 ## 🤖 支持的 Agent
 
-| Agent | 实时线程 | 5 小时 / 每周额度 | 等你确认 |
-|---|:---:|:---:|:---:|
-| **Claude Code**（命令行和桌面版） | ✅ | ✅ | ✅ |
-| **Codex**（命令行和桌面版） | ✅ | ✅ | ✅ |
-| **Antigravity**（IDE 和 `agy`） | ✅ | ✅ 按模型组 | ✅ |
+| Agent | 实时线程 | 5 小时 / 每周额度 | 等你确认 | 每天 token |
+|---|:---:|:---:|:---:|:---:|
+| **Claude Code**（命令行和桌面版） | ✅ | ✅ | ✅ | ✅ |
+| **Codex**（命令行和桌面版） | ✅ | ✅ | ✅ | ✅ |
+| **Antigravity**（IDE 和 `agy`） | ✅ | ✅ 按模型组 | ✅ | ✅ |
 
 不需要三家都装，没装的会自动跳过。
 
@@ -102,7 +102,7 @@ Tidewatch 不要 Key 也不要密码，也不读各家保存的登录凭证。�
 然后看看 Tidewatch 实际读到了什么：
 
 ```bash
-make dump      # 不开界面，直接打印读到的线程和额度
+make dump      # 不开界面，直接打印读到的线程、额度和 token 总量
 ```
 
 > [!IMPORTANT]
@@ -122,6 +122,8 @@ make dump      # 不开界面，直接打印读到的线程和额度
 | **Claude Code** | 状态来自 `~/.claude/sessions/<pid>.json`。活动取 `~/.claude/projects/` 里的对话记录：进行中的那一步，加上最新一次工具调用。**等你**：会话状态是 `waiting`，具体请求就是那个还没有结果的工具调用。 | `claude -p /usage`，本地运行，不消耗 token，不留会话记录。 |
 | **Codex** | `~/.codex/sessions/` 里的日志，从 `task_started` 到 `task_complete` 算运行中。活动取计划里的步骤，加上每次工具调用的标题。**等你**：有一个申请 `require_escalated` 权限、还没有输出的调用，且由你来审批。 | `codex app-server` → `account/rateLimits/read` |
 | **Antigravity** | `~/.gemini/antigravity*/` 里的 `conversation_summaries.db`。活动取 `brain/<id>/…/transcript.jsonl` 里的思考摘要。**等你**：`conversations/<id>.db` 里有一个步骤处于等待状态。 | `agy -p /usage`，本地运行，不消耗 token。 |
+
+**Token** 数也来自同样的日志：Claude Code 对话记录里的 `message.usage`（每条回复只算一次）、Codex 日志里的 `token_count` 事件，以及 Antigravity `transcript.jsonl` 里每一步的用量。
 
 这些都是未公开的本地格式，任何一次 Agent 更新都可能改变。解析器写得很保守：格式变了只会让某个字段为空，不会导致崩溃。
 
@@ -183,7 +185,7 @@ make dump      # 不开界面，直接打印读到的线程和额度
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每天的 token 柱子和 7 天总量" width="560"></picture></p>
 
-**⚙️ 菜单**：立即刷新、分别开关两种通知、选择外观（跟随系统、浅色、深色）、退出。线程每 5 秒刷新，额度每 2 分钟刷新。
+**⚙️ 菜单**：立即刷新、分别开关两种通知、选择外观（跟随系统、浅色、深色）、退出。线程每 5 秒刷新，额度每 2 分钟，token 数每 5 分钟。
 
 **🌏 界面语言**：默认跟随 macOS。想单独给 Tidewatch 指定语言：
 
@@ -196,7 +198,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 - 🏠 **只在本地**：只读你用户目录下的文件，只运行各家自己的命令行工具。Tidewatch 本身不发任何网络请求。
 - 🔑 **不碰凭证**：不读 token，不读钥匙串，不读 API Key。
 - 📵 **不收集数据**：没有任何统计或上报。
-- 👀 **只读**：从不改动各家 Agent 的文件。token 数从各家日志里读，只放在内存里。它自己的用量历史存在一个小文件里：`~/.tidewatch/history.json`。
+- 👀 **只读**：从不改动各家 Agent 的文件。token 数从各家日志里读，只放在内存里。它自己的用量历史存在一个小文件里：`~/.tidewatch/history.json`（设置 `TIDEWATCH_HOME` 可以换个位置）。
 
 ## 🧰 常见问题
 
@@ -231,6 +233,8 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 
 - [x] 中英文界面
 - [x] 用量历史和统计
+- [x] 每天 token 用量和缓存命中率
+- [x] 浅色和深色模式
 - [x] 三家都支持「等你确认」
 - [ ] 点击线程直接打开那个对话
 - [ ] 经过公证的安装包和 Homebrew cask

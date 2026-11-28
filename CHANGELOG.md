@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- READMEs brought up to date: token stats in the agent table and in how each agent is read, `make dump` output, token refresh interval, `TIDEWATCH_HOME`, and the roadmap.
+
 ## [0.14.0] - 2026-11-28
 
 ### Changed

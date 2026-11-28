@@ -54,11 +54,11 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 
 ## 🤖 Supported agents
 
-| Agent | Live threads | 5h / weekly quota | "Needs you" |
-|---|:---:|:---:|:---:|
-| **Claude Code** (CLI and desktop) | ✅ | ✅ | ✅ |
-| **Codex** (CLI and desktop) | ✅ | ✅ | ✅ |
-| **Antigravity** (IDE and `agy`) | ✅ | ✅ per model group | ✅ |
+| Agent | Live threads | 5h / weekly quota | "Needs you" | Tokens per day |
+|---|:---:|:---:|:---:|:---:|
+| **Claude Code** (CLI and desktop) | ✅ | ✅ | ✅ | ✅ |
+| **Codex** (CLI and desktop) | ✅ | ✅ | ✅ | ✅ |
+| **Antigravity** (IDE and `agy`) | ✅ | ✅ per model group | ✅ | ✅ |
 
 You don't need all three. Agents that aren't installed are simply skipped.
 
@@ -102,7 +102,7 @@ Tidewatch doesn't ask for keys or passwords, and it never reads stored credentia
 Then confirm what Tidewatch sees:
 
 ```bash
-make dump      # prints detected threads and quotas, no UI
+make dump      # prints detected threads, quotas and token totals, no UI
 ```
 
 > [!IMPORTANT]
@@ -122,6 +122,8 @@ make dump      # prints detected threads and quotas, no UI
 | **Claude Code** | Status from `~/.claude/sessions/<pid>.json`. Activity comes from the session transcript in `~/.claude/projects/`: the step in progress plus the latest tool call. **Needs you:** the session status says `waiting`; the request is the tool call that has no result yet. | `claude -p /usage`. Local, uses no tokens, leaves no session behind. |
 | **Codex** | Rollout logs in `~/.codex/sessions/`, from `task_started` to `task_complete`. Activity comes from the plan step plus each tool call's title. **Needs you:** a call asking for `require_escalated` permissions that has no output yet, when you review approvals. | `codex app-server` → `account/rateLimits/read` |
 | **Antigravity** | `conversation_summaries.db` in `~/.gemini/antigravity*/`. Activity comes from the thinking summaries in `brain/<id>/…/transcript.jsonl`. **Needs you:** a step in `conversations/<id>.db` with the waiting status. | `agy -p /usage`. Local, uses no tokens. |
+
+**Tokens** come from the same logs: `message.usage` in Claude Code transcripts (each reply counted once), `token_count` events in Codex rollouts, and the per-step counts in Antigravity's `transcript.jsonl`.
 
 These are undocumented local formats, so any agent update can change them. Parsers fail soft: a changed format leaves a field empty rather than crashing the app.
 
@@ -183,7 +185,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/tokens-light.png"><img src="docs/images/tokens.png" alt="Stats tab, Tokens view: daily token bars for the last 14 days and the 7-day total per agent" width="560"></picture></p>
 
-**⚙️ menu.** Refresh, toggle each notification type, choose the appearance (match system, light or dark), or quit. Threads refresh every 5 s and quotas every 2 min.
+**⚙️ menu.** Refresh, toggle each notification type, choose the appearance (match system, light or dark), or quit. Threads refresh every 5 s, quotas every 2 min and token counts every 5 min.
 
 **🌏 Language.** Tidewatch follows macOS. To pick a language for this app only:
 
@@ -196,7 +198,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # or en
 - 🏠 **Local only.** It reads files in your home folder and runs the agents' own CLIs. Tidewatch itself makes no network requests.
 - 🔑 **No credentials.** Tokens, the Keychain and API keys are never touched.
 - 📵 **No telemetry.** Nothing is collected.
-- 👀 **Read-only.** It never writes to an agent's files. Token counts are read from the agents' logs and kept in memory. Its own usage history is a small file at `~/.tidewatch/history.json`.
+- 👀 **Read-only.** It never writes to an agent's files. Token counts are read from the agents' logs and kept in memory. Its own usage history is a small file at `~/.tidewatch/history.json` (set `TIDEWATCH_HOME` to keep it elsewhere).
 
 ## 🧰 Troubleshooting
 
@@ -231,6 +233,8 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 
 - [x] English and Simplified Chinese UI
 - [x] Usage history and stats
+- [x] Tokens per day with cache hit rate
+- [x] Light and dark mode
 - [x] "Needs you" for all three agents
 - [ ] Click a thread to open that exact conversation
 - [ ] Notarized build and Homebrew cask
