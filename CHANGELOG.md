@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-28
+
 ### Fixed
 - Quota bars now use each agent's colour instead of plain white, and the even-pace marker has a dark outline so it stays visible on any bar and no longer pokes past the end at 100%.
 
@@ -85,7 +87,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.7.0...HEAD
+[Unreleased]: ../../compare/v0.7.1...HEAD
+[0.7.1]: ../../compare/v0.7.0...v0.7.1
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.1...v0.5.0
