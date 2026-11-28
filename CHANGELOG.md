@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
 ### Changed
 - The Stats switch says "Quota use" instead of "Windows".
 - Token bars are as thin as the quota bars and split in two: fresh tokens solid, cache reads faded. The caption shows the cache hit rate and the daily average.
@@ -141,7 +143,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.11.0...HEAD
+[Unreleased]: ../../compare/v0.12.0...HEAD
+[0.12.0]: ../../compare/v0.11.0...v0.12.0
 [0.11.0]: ../../compare/v0.10.0...v0.11.0
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.0...v0.9.0
