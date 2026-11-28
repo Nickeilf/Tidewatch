@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-11-28
+
 ### Fixed
 - Running the unit tests overwrote the real quota history in `~/.tidewatch/history.json`, erasing recorded Claude Code and Antigravity windows. Test histories now stay in memory.
 
@@ -95,7 +97,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.7.2...HEAD
+[Unreleased]: ../../compare/v0.7.3...HEAD
+[0.7.3]: ../../compare/v0.7.2...v0.7.3
 [0.7.2]: ../../compare/v0.7.1...v0.7.2
 [0.7.1]: ../../compare/v0.7.0...v0.7.1
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
