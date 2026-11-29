@@ -160,7 +160,7 @@ final class Store: ObservableObject {
             : L.f("%@ needs your approval", t.agent.name)
         let body = [t.request?.summary ?? t.activity, t.request?.detail].compactMap { $0 }.filter { !$0.isEmpty }
             .joined(separator: "\n")
-        post(id: "wait-\(t.id)-\(Int(Date().timeIntervalSince1970))", title: title, subtitle: t.title, body: body, agent: t.agent)
+        post(id: "wait-\(t.id)-\(Int(Date().timeIntervalSince1970))", title: title, subtitle: t.title, body: body, agent: t.agent, link: t.link)
     }
 
     private func notifyLow() {
@@ -183,7 +183,7 @@ final class Store: ObservableObject {
         }
     }
 
-    private func post(id: String, title: String, subtitle: String = "", body: String, agent: AgentKind? = nil) {
+    private func post(id: String, title: String, subtitle: String = "", body: String, agent: AgentKind? = nil, link: URL? = nil) {
         guard canNotify else { return }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -191,6 +191,7 @@ final class Store: ObservableObject {
         content.body = body
         content.sound = .default
         if let agent { content.userInfo = ["agent": agent.rawValue] }
+        if let link { content.userInfo["link"] = link.absoluteString }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
             if let error {
                 log.error("Notification failed: \(error.localizedDescription, privacy: .public)")

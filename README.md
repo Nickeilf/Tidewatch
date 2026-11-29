@@ -43,7 +43,7 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 ## ✨ Features
 
 - 🧵 **Live threads.** Every running conversation, one line each, with status, current step and elapsed time.
-- 🟡 **"Needs you" alerts.** Notifications that say exactly what's being asked, such as *"Claude Code needs your approval: Run `npm test`"* or the agent's question. Click one to jump to the agent.
+- 🟡 **"Needs you" alerts.** Notifications that say exactly what's being asked, such as *"Claude Code needs your approval: Run `npm test`"* or the agent's question. Click one to jump to that conversation.
 - 📊 **5-hour and weekly quotas** for all three agents in one table.
 - ⏱️ **A pace marker** shows whether you'll run out before the reset.
 - 📈 **Usage history.** How much of every 5-hour window and every week you actually used, so you know whether you're leaving quota on the table, plus tokens used per day.
@@ -160,7 +160,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 | bars + `5` + 🟡 | An agent is waiting for you |
 
 **Activity tab.** The quota strip sits on top, with live threads grouped by agent below. Each agent is marked with its own app icon, taken from the app installed on your Mac; if the app isn't installed, a coloured box with its initials is shown instead (as in the screenshots).
-- Click a row to open that agent's app. Hover a row to see the full text.
+- Click a row to open that conversation: Claude Code sessions in the Claude app and threads started in the Codex app open directly. Terminal sessions and Antigravity bring the app forward. Hover a row to see the full text.
 - Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 
 **Quota tab.** Remaining share and reset time for each window.
@@ -236,7 +236,8 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 - [x] Tokens per day with cache hit rate
 - [x] Light and dark mode
 - [x] "Needs you" for all three agents
-- [ ] Click a thread to open that exact conversation
+- [x] Click a thread to open that exact conversation (Claude and Codex apps)
+- [ ] Open Antigravity conversations directly
 - [ ] Notarized build and Homebrew cask
 - [ ] More agents: Gemini CLI, Cursor, Aider…
 

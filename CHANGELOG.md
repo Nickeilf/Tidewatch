@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Clicking a thread, its Review button or its "needs you" notification opens that exact conversation: Claude Code sessions in the Claude app (`claude://code/continue`) and threads started in the Codex app (`codex://threads/<id>`). Terminal sessions and Antigravity still bring the app forward.
+
 ## [0.14.1] - 2026-11-28
 
 ### Changed

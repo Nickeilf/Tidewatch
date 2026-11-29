@@ -144,7 +144,8 @@ enum ClaudeThreads {
                 }
             }
             result.append(AgentThread(id: "cc-" + sessionId, agent: .claude, title: title, activity: activity,
-                                      status: status, since: changed, cwd: cwd, request: request))
+                                      status: status, since: changed, cwd: cwd, request: request,
+                                      link: ThreadLink.claude(hostSessionId: s["hostSessionId"] as? String)))
         }
         return result
     }
@@ -427,7 +428,8 @@ enum CodexThreads {
         }
         let title = names[id] ?? (firstUser.isEmpty ? (cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Codex") : firstUser)
         return AgentThread(id: "cx-" + id, agent: .codex, title: title, activity: activity,
-                           status: status, since: since, cwd: cwd, request: status == .waiting ? request : nil)
+                           status: status, since: since, cwd: cwd, request: status == .waiting ? request : nil,
+                           link: ThreadLink.codex(id: id, originator: meta["originator"] as? String))
     }
 
     /// A tool call that asks to run outside the sandbox, phrased as the approval Codex is showing.

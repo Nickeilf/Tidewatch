@@ -454,11 +454,16 @@ struct ThreadRow: View {
     }
 }
 
-func openAgentApp(_ thread: AgentThread) { openApp(thread.agent) }
+/// Opens the thread's own conversation when the app has a link for it, else brings the app forward.
+func openAgentApp(_ thread: AgentThread) { openApp(thread.agent, link: thread.link) }
 
 /// Brings the agent's desktop app forward, found by bundle identifier (the app name varies, e.g. Codex lives in ChatGPT.app).
-func openApp(_ agent: AgentKind) {
+func openApp(_ agent: AgentKind, link: URL? = nil) {
     guard let url = agent.appURL else { return }
+    if let link {
+        NSWorkspace.shared.open([link], withApplicationAt: url, configuration: NSWorkspace.OpenConfiguration())
+        return
+    }
     NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
 }
 

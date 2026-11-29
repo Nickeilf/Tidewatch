@@ -147,7 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if let raw = response.notification.request.content.userInfo["agent"] as? String, let agent = AgentKind(rawValue: raw) {
-            openApp(agent)
+            let link = (response.notification.request.content.userInfo["link"] as? String).flatMap(URL.init(string:))
+            openApp(agent, link: link)
         }
         completionHandler()
     }

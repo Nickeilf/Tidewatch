@@ -110,6 +110,26 @@ struct AgentThread: Identifiable, Equatable {
     var cwd: String?
     /// Set while status is .waiting and the log says what is being asked.
     var request: InputRequest? = nil
+    /// Opens this exact conversation in the agent's app, when the app has a link for it.
+    var link: URL? = nil
+}
+
+/// Links that open one conversation in an agent's desktop app.
+enum ThreadLink {
+    /// Claude desktop: `claude://code/continue?session=local_<id>`. Its own session id, which the
+    /// running-session file records as `hostSessionId`; terminal sessions have none.
+    static func claude(hostSessionId: String?) -> URL? {
+        guard let id = hostSessionId, id.range(of: "^local_[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil
+        else { return nil }
+        return URL(string: "claude://code/continue?session=" + id)
+    }
+
+    /// Codex app: `codex://threads/<id>`, for threads the app started (originator "Codex Desktop").
+    static func codex(id: String, originator: String?) -> URL? {
+        guard originator?.lowercased().contains("desktop") == true,
+              id.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil else { return nil }
+        return URL(string: "codex://threads/" + id)
+    }
 }
 
 struct QuotaWindow: Equatable {

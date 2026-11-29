@@ -340,3 +340,21 @@ final class PopoverSizeTests: IsolatedTestCase {
         }
     }
 }
+
+final class ThreadLinkTests: IsolatedTestCase {
+    func testClaudeDesktopSessionsGetALink() {
+        XCTAssertEqual(ThreadLink.claude(hostSessionId: "local_1a2b-3c")?.absoluteString,
+                       "claude://code/continue?session=local_1a2b-3c")
+        // Terminal sessions have no desktop id; anything odd is refused rather than put in a URL.
+        XCTAssertNil(ThreadLink.claude(hostSessionId: nil))
+        XCTAssertNil(ThreadLink.claude(hostSessionId: "1a2b-3c"))
+        XCTAssertNil(ThreadLink.claude(hostSessionId: "local_x&session=y"))
+    }
+
+    func testCodexAppThreadsGetALink() {
+        XCTAssertEqual(ThreadLink.codex(id: "01a2-ff", originator: "Codex Desktop")?.absoluteString, "codex://threads/01a2-ff")
+        XCTAssertNil(ThreadLink.codex(id: "01a2-ff", originator: "codex-tui"))
+        XCTAssertNil(ThreadLink.codex(id: "01a2-ff", originator: nil))
+        XCTAssertNil(ThreadLink.codex(id: "../x", originator: "Codex Desktop"))
+    }
+}
