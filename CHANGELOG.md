@@ -169,7 +169,7 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.14.1...HEAD
+[Unreleased]: ../../compare/v0.15.0...HEAD
 [0.15.0]: ../../compare/v0.14.1...v0.15.0
 [0.14.1]: ../../compare/v0.14.0...v0.14.1
 [0.14.0]: ../../compare/v0.13.0...v0.14.0
