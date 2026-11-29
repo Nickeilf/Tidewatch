@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-29
+
 ### Added
 - Clicking a thread, its Review button or its "needs you" notification opens that exact conversation: Claude Code sessions in the Claude app (`claude://code/continue`) and threads started in the Codex app (`codex://threads/<id>`). Terminal sessions and Antigravity still bring the app forward.
 
@@ -168,6 +170,7 @@ First release.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
 [Unreleased]: ../../compare/v0.14.1...HEAD
+[0.15.0]: ../../compare/v0.14.1...v0.15.0
 [0.14.1]: ../../compare/v0.14.0...v0.14.1
 [0.14.0]: ../../compare/v0.13.0...v0.14.0
 [0.13.0]: ../../compare/v0.12.1...v0.13.0
