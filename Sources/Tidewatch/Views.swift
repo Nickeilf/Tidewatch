@@ -194,6 +194,7 @@ struct SchemeOverride: ViewModifier {
 struct SettingsMenu: View {
     @EnvironmentObject var store: Store
     @AppStorage(AppearanceMode.key) private var appearance = AppearanceMode.system
+    @AppStorage(TerminalOpenMode.key) private var terminalOpenMode = TerminalOpenMode.app
     @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
@@ -218,6 +219,9 @@ struct SettingsMenu: View {
             Toggle(L.t("Notify when an agent is waiting for you"), isOn: $store.notifyWaiting)
             Toggle(L.t("Notify when a quota drops below 20%"), isOn: $store.notifyLowQuota)
             Divider()
+            Picker(L.t("Open terminal sessions in"), selection: $terminalOpenMode) {
+                ForEach(TerminalOpenMode.allCases) { Text($0.label).tag($0) }
+            }
             Picker(L.t("Appearance"), selection: $appearance) {
                 ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
             }
@@ -454,17 +458,54 @@ struct ThreadRow: View {
     }
 }
 
-/// Opens the thread's own conversation when the app has a link for it, else brings the app forward.
-func openAgentApp(_ thread: AgentThread) { openApp(thread.agent, link: thread.link) }
+/// Opens the thread's own conversation. By default that is the agent's app: the conversation itself when the
+/// app has a link for it, else the app. With "Open terminal sessions in: Terminal tab", a terminal session
+/// selects its tab instead. A Codex CLI that holds the thread's writer lock takes priority over the app.
+func openAgentApp(_ thread: AgentThread, completion: ((Error?) -> Void)? = nil) {
+    openApp(thread.agent, link: thread.link, terminal: thread.terminal, completion: completion)
+}
 
 /// Brings the agent's desktop app forward, found by bundle identifier (the app name varies, e.g. Codex lives in ChatGPT.app).
-func openApp(_ agent: AgentKind, link: URL? = nil) {
-    guard let url = agent.appURL else { return }
-    if let link {
-        NSWorkspace.shared.open([link], withApplicationAt: url, configuration: NSWorkspace.OpenConfiguration())
+/// Finding the terminal runs `lsof` and scripts that can wait on a permission prompt, so it runs off the main
+/// thread; `completion` is called on the main thread.
+func openApp(_ agent: AgentKind, link: URL? = nil, terminal: TerminalProcess? = nil,
+             completion: ((Error?) -> Void)? = nil) {
+    let url = agent.appURL
+    let preferTerminal = TerminalOpenMode.current == .terminal || url == nil
+    let mayFocusTerminal = (preferTerminal && terminal != nil) || (agent == .codex && link != nil)
+    guard mayFocusTerminal else {
+        openInApp(agent, url: url, link: link, completion: completion)
         return
     }
-    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    DispatchQueue.global(qos: .userInitiated).async {
+        var pids = preferTerminal ? (terminal?.pids ?? []) : []
+        if agent == .codex, let link, let pid = CodexTerminal.writerPID(for: link) {
+            pids = [pid]
+        }
+        let focused = TerminalFocus.focus(pids: pids)
+        DispatchQueue.main.async {
+            if focused { completion?(nil) } else { openInApp(agent, url: url, link: link, completion: completion) }
+        }
+    }
+}
+
+private func openInApp(_ agent: AgentKind, url: URL?, link: URL?, completion: ((Error?) -> Void)?) {
+    guard let url else {
+        completion?(CocoaError(.fileNoSuchFile, userInfo: [
+            NSLocalizedDescriptionKey: "No installed app for \(agent.name) and no terminal tab could be focused."
+        ]))
+        return
+    }
+    let configuration = NSWorkspace.OpenConfiguration()
+    if let link {
+        NSWorkspace.shared.open([link], withApplicationAt: url, configuration: configuration) { _, error in
+            completion?(error)
+        }
+    } else {
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            completion?(error)
+        }
+    }
 }
 
 // MARK: - Quota tab

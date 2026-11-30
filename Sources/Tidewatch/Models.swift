@@ -112,6 +112,66 @@ struct AgentThread: Identifiable, Equatable {
     var request: InputRequest? = nil
     /// Opens this exact conversation in the agent's app, when the app has a link for it.
     var link: URL? = nil
+    /// The terminal process running this conversation, for threads the agent's app can't open.
+    var terminal: TerminalProcess? = nil
+}
+
+/// Where a click on a terminal session goes: the agent's app (the default) or the terminal tab running it.
+enum TerminalOpenMode: String, CaseIterable, Identifiable {
+    case app, terminal
+    var id: String { rawValue }
+    static let key = "openTerminalSessionsIn"
+
+    static var current: TerminalOpenMode {
+        UserDefaults.standard.string(forKey: key).flatMap(TerminalOpenMode.init(rawValue:)) ?? .app
+    }
+
+    var label: String {
+        switch self {
+        case .app: return L.t("Agent's app")
+        case .terminal: return L.t("Terminal tab")
+        }
+    }
+}
+
+/// A conversation running in a terminal: clicking it can select that terminal tab.
+enum TerminalProcess: Equatable {
+    /// The agent's own process id (Claude Code's session file records it).
+    case pid(Int32)
+    /// Whichever process holds this lock file (agy's presence lock), looked up when clicked.
+    case lockHolder(String)
+
+    var pids: [Int32] {
+        switch self {
+        case .pid(let p): return [p]
+        case .lockHolder(let path): return Liveness.holderPids(of: path)
+        }
+    }
+
+    /// Round-trips through a notification's userInfo. A process id also records when that process started,
+    /// because by the time the notification is clicked the id may belong to another process.
+    func userInfo(startTime: (Int32) -> TimeInterval? = TerminalFocus.startTime) -> [String: String] {
+        switch self {
+        case .pid(let p):
+            var info = ["terminalPid": String(p)]
+            if let started = startTime(p) { info["terminalPidStart"] = String(started) }
+            return info
+        case .lockHolder(let path): return ["terminalLock": path]
+        }
+    }
+
+    /// Nil when there is no terminal, or the recorded process has exited (its id may have been reused).
+    init?(userInfo: [AnyHashable: Any], startTime: (Int32) -> TimeInterval? = TerminalFocus.startTime) {
+        if let p = (userInfo["terminalPid"] as? String).flatMap(Int32.init) {
+            let recorded = (userInfo["terminalPidStart"] as? String).flatMap(TimeInterval.init)
+            guard let recorded, let current = startTime(p), current == recorded else { return nil }
+            self = .pid(p)
+        } else if let path = userInfo["terminalLock"] as? String {
+            self = .lockHolder(path)
+        } else {
+            return nil
+        }
+    }
 }
 
 /// Links that open one conversation in an agent's desktop app.
@@ -124,10 +184,17 @@ enum ThreadLink {
         return URL(string: "claude://code/continue?session=" + id)
     }
 
-    /// Codex app: `codex://threads/<id>`, for threads the app started (originator "Codex Desktop").
-    static func codex(id: String, originator: String?) -> URL? {
-        guard originator?.lowercased().contains("desktop") == true,
-              id.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil else { return nil }
+    /// Claude desktop: `claude://resume?session=<uuid>` imports a terminal session into the app and opens it.
+    /// Opening it again goes to the session the first import made.
+    static func claudeResume(sessionId: String) -> URL? {
+        guard UUID(uuidString: sessionId) != nil else { return nil }
+        return URL(string: "claude://resume?session=" + sessionId.lowercased())
+    }
+
+    /// Codex app: `codex://threads/<id>`. The app opens any local thread this way, including ones
+    /// started with the `codex` CLI.
+    static func codex(id: String) -> URL? {
+        guard id.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil else { return nil }
         return URL(string: "codex://threads/" + id)
     }
 }

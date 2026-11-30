@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Claude Code sessions running in a terminal open in the Claude app too: clicking one imports it with `claude://resume`, and clicking again goes to the same session. Once imported, the terminal and app copies show as one row.
+- Settings → **Open terminal sessions in**: the agent's app (the default) or the terminal tab. With Terminal tab, Claude Code and `agy` sessions in Terminal or iTerm2 select that exact tab (macOS asks once to let Tidewatch control the terminal the session runs in); in any other terminal or editor, that app comes forward.
+
+### Changed
+- Codex threads open in the Codex app, including ones started with the `codex` CLI. Tidewatch gives the terminal tab priority while its CLI directly holds the thread's writer lock.
+
+### Known issues
+- When a shared Codex daemon holds the writer lock, Tidewatch cannot identify the terminal tab from that lock. The desktop app can still show that the conversation is open elsewhere.
+- Antigravity only comes forward: it has no link or working API to open one conversation (`SmartFocusConversation` is not implemented).
+- An imported Claude Code session keeps running in its terminal too, so the two copies can drift apart.
+
 ## [0.15.0] - 2026-11-29
 
 ### Added

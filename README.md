@@ -160,7 +160,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 | bars + `5` + 🟡 | An agent is waiting for you |
 
 **Activity tab.** The quota strip sits on top, with live threads grouped by agent below. Each agent is marked with its own app icon, taken from the app installed on your Mac; if the app isn't installed, a coloured box with its initials is shown instead (as in the screenshots).
-- Click a row to open that conversation: Claude Code sessions in the Claude app and threads started in the Codex app open directly. Terminal sessions and Antigravity bring the app forward. Hover a row to see the full text.
+- Click a row to open that conversation in the agent's app. Claude Code sessions open in the Claude app; one running in a terminal is imported into the app first (`claude://resume`). Every Codex thread opens in the Codex app, including ones started with the `codex` CLI; while that CLI is still running the thread, its terminal comes forward instead. Antigravity has no link to one conversation, so it brings the app forward. To go to the terminal instead, set **Settings → Open terminal sessions in → Terminal tab**: Claude Code and `agy` sessions then select their tab in Terminal or iTerm2 (macOS asks once to let Tidewatch control them), or bring forward the app they run in. Hover a row to see the full text.
 - Finished threads fold into a **Done** row at the bottom. Click it to expand; it stays open until you collapse it. They drop off after 30 minutes.
 
 **Quota tab.** Remaining share and reset time for each window.
@@ -236,7 +236,7 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 - [x] Tokens per day with cache hit rate
 - [x] Light and dark mode
 - [x] "Needs you" for all three agents
-- [x] Click a thread to open that exact conversation (Claude and Codex apps)
+- [x] Click a thread to open that exact conversation (Claude and Codex apps, terminal tabs)
 - [ ] Open Antigravity conversations directly
 - [ ] Notarized build and Homebrew cask
 - [ ] More agents: Gemini CLI, Cursor, Aider…

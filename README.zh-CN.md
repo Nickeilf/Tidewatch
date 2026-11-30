@@ -160,7 +160,7 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 | 竖条 + `5` + 🟡 | 有 Agent 在等你 |
 
 **活动页**：顶部是额度条，下面按 Agent 分组列出实时线程。每个 Agent 用它自己的 App 图标标识，图标直接取自你 Mac 上安装的那个 App；没装的话就显示带首字母的彩色方块（截图里就是这种）。
-- 点一行会打开那段对话：Claude App 里的 Claude Code 会话和在 Codex App 里开的线程会直接跳过去；终端里的会话和 Antigravity 只会打开 App。鼠标悬停能看完整内容。
+- 点一行会在 Agent 的 App 里打开那段对话。Claude Code 会话在 Claude App 里打开；终端里跑的会话会先导入到 App（`claude://resume`）。所有 Codex 线程都在 Codex App 里打开，包括用 `codex` 命令行开的；如果那个命令行还在跑这个线程，会改为切到它的终端。Antigravity 没有打开单个对话的链接，只会打开 App。想跳到终端的话，把**设置 → 终端会话在哪里打开**改成**终端标签页**：终端里的 Claude Code 和 `agy` 会话会切到 Terminal 或 iTerm2 里对应的标签页（macOS 会问一次是否允许 Tidewatch 控制它们），在别的 App 里跑的就把那个 App 调到前面。鼠标悬停能看完整内容。
 - 已完成的线程收进底部的**已完成**分组，点一下展开，展开状态会记住，30 分钟后自动消失。
 
 **额度页**：每个窗口的剩余比例和重置时间。
@@ -236,7 +236,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 - [x] 每天 token 用量和缓存命中率
 - [x] 浅色和深色模式
 - [x] 三家都支持「等你确认」
-- [x] 点击线程直接打开那个对话（Claude 和 Codex App）
+- [x] 点击线程直接打开那个对话（Claude 和 Codex App、终端标签页）
 - [ ] 直接打开 Antigravity 的对话
 - [ ] 经过公证的安装包和 Homebrew cask
 - [ ] 支持更多 Agent：Gemini CLI、Cursor、Aider……

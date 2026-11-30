@@ -143,11 +143,32 @@ enum ClaudeThreads {
                 case .done: activity = p.finalText ?? p.running.line
                 }
             }
+            // Desktop sessions open in the Claude app. A terminal session has no desktop id: the app can
+            // import it, or its terminal tab can be selected.
+            let hostLink = ThreadLink.claude(hostSessionId: s["hostSessionId"] as? String)
             result.append(AgentThread(id: "cc-" + sessionId, agent: .claude, title: title, activity: activity,
                                       status: status, since: changed, cwd: cwd, request: request,
-                                      link: ThreadLink.claude(hostSessionId: s["hostSessionId"] as? String)))
+                                      link: hostLink ?? ThreadLink.claudeResume(sessionId: sessionId),
+                                      terminal: hostLink == nil ? .pid(pid) : nil))
         }
-        return result
+        return mergeSameSession(result)
+    }
+
+    /// Once the Claude app imports a terminal session, both processes report the same session.
+    /// Keep one row: the busiest status, the app's link, and the terminal process if there is one.
+    static func mergeSameSession(_ threads: [AgentThread]) -> [AgentThread] {
+        var merged: [String: AgentThread] = [:]
+        var order: [String] = []
+        for t in threads {
+            guard var kept = merged[t.id] else { merged[t.id] = t; order.append(t.id); continue }
+            let appLink = [kept, t].first { $0.terminal == nil }?.link
+            let terminal = kept.terminal ?? t.terminal
+            if t.status < kept.status || (t.status == kept.status && t.since > kept.since) { kept = t }
+            kept.link = appLink ?? kept.link
+            kept.terminal = terminal
+            merged[t.id] = kept
+        }
+        return order.compactMap { merged[$0] }
     }
 
     private static func transcriptPath(sessionId: String, cwd: String?) -> String? {
@@ -429,7 +450,7 @@ enum CodexThreads {
         let title = names[id] ?? (firstUser.isEmpty ? (cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Codex") : firstUser)
         return AgentThread(id: "cx-" + id, agent: .codex, title: title, activity: activity,
                            status: status, since: since, cwd: cwd, request: status == .waiting ? request : nil,
-                           link: ThreadLink.codex(id: id, originator: meta["originator"] as? String))
+                           link: ThreadLink.codex(id: id))
     }
 
     /// A tool call that asks to run outside the sandbox, phrased as the approval Codex is showing.
@@ -586,8 +607,11 @@ enum AntigravityThreads {
                     activity = L.f("Step %@", r["step_count"] ?? "0")
                     if let workspace { activity += " · " + Fmt.path(workspace, cwd: nil) }
                 }
+                // Antigravity has no link to one conversation. An agy session is reached through its terminal,
+                // found from whoever holds the presence lock; an app conversation brings the app forward.
                 result.append(AgentThread(id: "ag-" + id, agent: .antigravity, title: title, activity: activity,
-                                          status: status, since: since, cwd: workspace, request: request))
+                                          status: status, since: since, cwd: workspace, request: request,
+                                          terminal: presence.map { .lockHolder($0) }))
             }
         }
         return result

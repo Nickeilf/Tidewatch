@@ -114,6 +114,11 @@
 "Light" = "浅色";
 "Dark" = "深色";
 
+/* Settings: where a click on a terminal session goes */
+"Open terminal sessions in" = "终端会话在哪里打开";
+"Agent's app" = "Agent 的 App";
+"Terminal tab" = "终端标签页";
+
 /* Stats: tokens */
 "Quota use" = "额度用量";
 "Tokens" = "Token";

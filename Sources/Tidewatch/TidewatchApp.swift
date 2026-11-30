@@ -4,23 +4,54 @@ import UserNotifications
 
 @main
 enum Entry {
+    @MainActor
     static func main() {
-        let args = CommandLine.arguments
-        if args.contains("--dump") {
+        let args = CommandLine.arguments.dropFirst()
+        if let i = args.firstIndex(of: "--open") {
+            let next = args.index(after: i)
+            guard args.indices.contains(next), !args[next].hasPrefix("-") else {
+                fputs("Usage: Tidewatch --open <threadId>\n", stderr)
+                exit(EXIT_FAILURE)
+            }
+            let threads = readThreads()
+            guard let thread = threads.first(where: { $0.id == args[next] }) else {
+                fputs("Thread not found: \(args[next])\nAvailable IDs:\n", stderr)
+                for id in threads.map(\.id).sorted() { fputs("  \(id)\n", stderr) }
+                exit(EXIT_FAILURE)
+            }
+            openAgentApp(thread) { error in
+                if let error {
+                    fputs("Couldn't open \(thread.id): \(error.localizedDescription)\n", stderr)
+                    exit(EXIT_FAILURE)
+                }
+                exit(EXIT_SUCCESS)
+            }
+            // Launch Services completes asynchronously. Keep the command alive for its callback.
+            dispatchMain()
+        } else if args.contains("--list-ids") {
+            for thread in readThreads().sorted(by: { $0.id < $1.id }) {
+                let title = thread.title.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
+                print("\(thread.id)\t\(thread.agent.name)\t\(title)\t\(thread.link?.absoluteString ?? "-")")
+            }
+        } else if args.contains("--dump") {
             Dump.run()
         } else if let i = args.firstIndex(of: "--logo") {
             let path = args.indices.contains(i + 1) ? args[i + 1] : "docs/images/logo.png"
-            MainActor.assumeIsolated { Snapshot.logo(to: path) }
+            Snapshot.logo(to: path)
         } else if let i = args.firstIndex(of: "--snapshot") {
             let dir = args.indices.contains(i + 1) ? args[i + 1] : "docs/images"
             Snapshot.useAppIcons = args.contains("--app-icons")
             if let j = args.firstIndex(of: "--lang"), args.indices.contains(j + 1) {
                 L.use(lproj: "Resources/\(args[j + 1]).lproj")
             }
-            MainActor.assumeIsolated { Snapshot.run(outputDir: dir) }
+            Snapshot.run(outputDir: dir)
         } else {
             TidewatchApp.main()
         }
+    }
+
+    private static func readThreads() -> [AgentThread] {
+        ClaudeThreads.read() + CodexThreads.read() + AntigravityThreads.read()
     }
 }
 
@@ -147,8 +178,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if let raw = response.notification.request.content.userInfo["agent"] as? String, let agent = AgentKind(rawValue: raw) {
-            let link = (response.notification.request.content.userInfo["link"] as? String).flatMap(URL.init(string:))
-            openApp(agent, link: link)
+            let info = response.notification.request.content.userInfo
+            let link = (info["link"] as? String).flatMap(URL.init(string:))
+            openApp(agent, link: link, terminal: TerminalProcess(userInfo: info))
         }
         completionHandler()
     }

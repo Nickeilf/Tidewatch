@@ -351,10 +351,85 @@ final class ThreadLinkTests: IsolatedTestCase {
         XCTAssertNil(ThreadLink.claude(hostSessionId: "local_x&session=y"))
     }
 
-    func testCodexAppThreadsGetALink() {
-        XCTAssertEqual(ThreadLink.codex(id: "01a2-ff", originator: "Codex Desktop")?.absoluteString, "codex://threads/01a2-ff")
-        XCTAssertNil(ThreadLink.codex(id: "01a2-ff", originator: "codex-tui"))
-        XCTAssertNil(ThreadLink.codex(id: "01a2-ff", originator: nil))
-        XCTAssertNil(ThreadLink.codex(id: "../x", originator: "Codex Desktop"))
+    func testClaudeTerminalSessionsCanBeImported() {
+        XCTAssertEqual(ThreadLink.claudeResume(sessionId: "966C8AEE-73B0-43C7-829E-B13E682B6E2F")?.absoluteString,
+                       "claude://resume?session=966c8aee-73b0-43c7-829e-b13e682b6e2f")
+        XCTAssertNil(ThreadLink.claudeResume(sessionId: "not-a-uuid"))
+    }
+
+    func testAnImportedSessionShowsOnce() {
+        let id = "966c8aee-73b0-43c7-829e-b13e682b6e2f"
+        let terminal = AgentThread(id: "cc-" + id, agent: .claude, title: "t", activity: "", status: .waiting,
+                                   since: Date(), link: ThreadLink.claudeResume(sessionId: id), terminal: .pid(42))
+        let app = AgentThread(id: "cc-" + id, agent: .claude, title: "t", activity: "", status: .done,
+                              since: Date(), link: ThreadLink.claude(hostSessionId: "local_" + id))
+        let other = AgentThread(id: "cc-other", agent: .claude, title: "o", activity: "", status: .running, since: Date())
+        let merged = ClaudeThreads.mergeSameSession([terminal, other, app])
+        XCTAssertEqual(merged.map(\.id), ["cc-" + id, "cc-other"])
+        // The waiting copy's status, the app's own session link, and the terminal process.
+        XCTAssertEqual(merged[0].status, .waiting)
+        XCTAssertEqual(merged[0].link?.absoluteString, "claude://code/continue?session=local_" + id)
+        XCTAssertEqual(merged[0].terminal, .pid(42))
+    }
+
+    func testEveryCodexThreadGetsALink() {
+        // The Codex app opens CLI threads too, so the originator doesn't matter.
+        XCTAssertEqual(ThreadLink.codex(id: "01a2-ff")?.absoluteString, "codex://threads/01a2-ff")
+        XCTAssertNil(ThreadLink.codex(id: "../x"))
+        XCTAssertNil(ThreadLink.codex(id: "a?b"))
+    }
+
+    func testTerminalProcessSurvivesANotification() {
+        let started: (Int32) -> TimeInterval? = { _ in 1_764_500_000.123456 }
+        for t in [TerminalProcess.pid(4242), .lockHolder("/tmp/presence/abc.lock")] {
+            XCTAssertEqual(TerminalProcess(userInfo: t.userInfo(startTime: started), startTime: started), t)
+        }
+        XCTAssertNil(TerminalProcess(userInfo: ["link": "codex://threads/x"]))
+        XCTAssertNil(TerminalProcess(userInfo: ["terminalPid": "not a pid"]))
+    }
+
+    func testANotificationIgnoresAReusedProcessId() {
+        let info = TerminalProcess.pid(4242).userInfo(startTime: { _ in 100 })
+        // Another process now has the id, or the process is gone, or nothing was recorded.
+        XCTAssertNil(TerminalProcess(userInfo: info, startTime: { _ in 200 }))
+        XCTAssertNil(TerminalProcess(userInfo: info, startTime: { _ in nil }))
+        XCTAssertNil(TerminalProcess(userInfo: ["terminalPid": "4242"], startTime: { _ in 100 }))
+    }
+
+    func testProcessStartTimeIsStable() throws {
+        let first = try XCTUnwrap(TerminalFocus.startTime(of: getpid()))
+        XCTAssertEqual(TerminalFocus.startTime(of: getpid()), first)
+        XCTAssertLessThanOrEqual(first, Date().timeIntervalSince1970)
+    }
+
+    func testScriptsRunOnlyForTheHostTerminal() {
+        let terminal = TerminalFocus.terminalBundleID, iTerm = TerminalFocus.iTermBundleID
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: true, hostBundleID: terminal, iTermRunning: true),
+                       [.script(terminal), .activateHost])
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: true, hostBundleID: iTerm, iTermRunning: true),
+                       [.script(iTerm), .activateHost])
+        // A session in another app never asks to control Terminal or iTerm2.
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: true, hostBundleID: "com.microsoft.VSCode", iTermRunning: true),
+                       [.activateHost])
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: false, hostBundleID: "com.google.antigravity", iTermRunning: true),
+                       [.activateHost])
+        // iTerm2's session servers have no app parent.
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: true, hostBundleID: nil, iTermRunning: true), [.script(iTerm)])
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: true, hostBundleID: nil, iTermRunning: false), [])
+        XCTAssertEqual(TerminalFocus.steps(hasTTY: false, hostBundleID: nil, iTermRunning: true), [])
+    }
+
+    func testScriptResultIsRead() {
+        XCTAssertTrue(TerminalFocus.runBool("return true"))
+        XCTAssertFalse(TerminalFocus.runBool("return false"))
+        XCTAssertFalse(TerminalFocus.runBool("this is not applescript"))
+    }
+
+    func testOnlyPlainTTYNamesGoIntoScripts() {
+        XCTAssertTrue(TerminalFocus.isValidTTY("ttys003"))
+        XCTAssertFalse(TerminalFocus.isValidTTY("??"))
+        XCTAssertFalse(TerminalFocus.isValidTTY("ttys003\" then do shell script \"x"))
+        XCTAssertTrue(TerminalFocus.terminalScript(tty: "ttys003").contains("\"/dev/ttys003\""))
+        XCTAssertTrue(TerminalFocus.iTermScript(tty: "ttys003").contains("\"/dev/ttys003\""))
     }
 }

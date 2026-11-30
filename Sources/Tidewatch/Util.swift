@@ -292,11 +292,16 @@ enum Liveness {
         return errno == EWOULDBLOCK
     }
 
+    /// Ids of the processes that have the file open.
+    static func holderPids(of path: String) -> [Int32] {
+        run("/usr/sbin/lsof", ["-t", path]).split(separator: "\n").compactMap { Int32($0) }
+    }
+
     /// Command lines of the processes that have the file open.
     static func holders(of path: String) -> [String] {
-        let pids = run("/usr/sbin/lsof", ["-t", path]).split(separator: "\n").map(String.init)
+        let pids = holderPids(of: path)
         guard !pids.isEmpty else { return [] }
-        return run("/bin/ps", ["-o", "command=", "-p", pids.joined(separator: ",")])
+        return run("/bin/ps", ["-o", "command=", "-p", pids.map(String.init).joined(separator: ",")])
             .split(separator: "\n").map(String.init)
     }
 
