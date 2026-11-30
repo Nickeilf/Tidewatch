@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-30
+
 ### Added
 - Claude Code sessions running in a terminal open in the Claude app too: clicking one imports it with `claude://resume`, and clicking again goes to the same session. Once imported, the terminal and app copies show as one row.
 - Settings → **Open terminal sessions in**: the agent's app (the default) or the terminal tab. With Terminal tab, Claude Code and `agy` sessions in Terminal or iTerm2 select that exact tab (macOS asks once to let Tidewatch control the terminal the session runs in); in any other terminal or editor, that app comes forward.
@@ -181,7 +183,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.15.0...HEAD
+[Unreleased]: ../../compare/v0.16.0...HEAD
+[0.16.0]: ../../compare/v0.15.0...v0.16.0
 [0.15.0]: ../../compare/v0.14.1...v0.15.0
 [0.14.1]: ../../compare/v0.14.0...v0.14.1
 [0.14.0]: ../../compare/v0.13.0...v0.14.0
