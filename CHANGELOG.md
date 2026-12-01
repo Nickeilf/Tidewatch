@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Stats → Quota use draws the 5-hour windows on a timeline of the last 7 days: each bar sits where its window started, idle time shows as a gap, and bars move left as time passes. Hover a bar to see its time and peak use.
+- Stats → Tokens: hover a day's bar to see its total and cache hit.
 
 ### Fixed
 - Idle Codex and Antigravity windows no longer fill the chart with empty bars that pushed real windows out of view. Tidewatch stopped saving a new 0% window every few minutes, and ones already saved are left out of the chart and the average.

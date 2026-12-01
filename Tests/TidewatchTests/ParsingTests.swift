@@ -285,6 +285,38 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertTrue(WindowBars.describe(c).hasSuffix(" · 92%"))
         c.resetsAt = Date().addingTimeInterval(3600)
         XCTAssertTrue(WindowBars.describe(c).hasSuffix("92% so far"))
+        // The end is only a time, even across midnight, so the line stays short.
+        let evening = Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))!
+        c.resetsAt = evening.addingTimeInterval(5 * 3600)
+        XCTAssertEqual(WindowBars.describe(c).components(separatedBy: " – ").last?.hasPrefix("03:00"), true)
+    }
+
+    @MainActor
+    func testHoverTextNeverChangesTheCaptionHeight() {
+        func height(_ hovered: String?) -> CGFloat {
+            let view = NSHostingView(rootView: ChartCaption(summary: "13 windows · avg 27%", hovered: hovered)
+                .frame(width: 150, alignment: .leading))
+            return view.fittingSize.height
+        }
+        let long = "Nov 29, 22:00 – 03:00 · 19% so far, and then some more text that has to shrink"
+        XCTAssertEqual(height(long), height(nil))
+    }
+
+    func testTokenHoverFindsTheDayUnderThePointer() {
+        // Three 10 pt bars with 2 pt gaps, right-aligned in a 100 pt chart: they span 66...100.
+        XCTAssertNil(DayBars.index(at: 60, chartWidth: 100, count: 3, barWidth: 10))
+        XCTAssertEqual(DayBars.index(at: 66, chartWidth: 100, count: 3, barWidth: 10), 0)
+        XCTAssertEqual(DayBars.index(at: 83, chartWidth: 100, count: 3, barWidth: 10), 1)
+        XCTAssertEqual(DayBars.index(at: 99, chartWidth: 100, count: 3, barWidth: 10), 2)
+        XCTAssertNil(DayBars.index(at: 101, chartWidth: 100, count: 3, barWidth: 10))
+        XCTAssertNil(DayBars.index(at: 50, chartWidth: 100, count: 0, barWidth: 10))
+    }
+
+    func testTokenHoverTextShowsDayTotalAndCacheHit() {
+        let t = TokenTally(input: 100, cacheWrite: 0, cacheRead: 800, output: 100)
+        let text = DayBars.describe(Date(), t)
+        XCTAssertTrue(text.contains(" tokens"), text)
+        XCTAssertTrue(text.contains("cache hit"), text)
     }
 }
 

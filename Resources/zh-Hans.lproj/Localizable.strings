@@ -128,7 +128,7 @@
 "tokens" = "Token";
 "Prev 7d %@" = "前 7 天 %@";
 "%1$@ cached · %2$@ input · %3$@ output" = "缓存 %1$@ · 输入 %2$@ · 输出 %3$@";
-"%1$@: %2$@ tokens (%3$@ cache reads)" = "%1$@：%2$@ Token（缓存读取 %3$@）";
+"%1$@ · %2$@ tokens" = "%1$@ · %2$@ Token";
 " · cache hit %d%%" = " · 缓存命中 %d%%";
 "Solid = cache reads · counted from this Mac's logs" = "实色 = 缓存读取 · 统计自本机日志";
 "No tokens in the last 7 days" = "最近 7 天没有用量";

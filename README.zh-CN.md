@@ -179,8 +179,8 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 
 *Token*：每个 Agent 最近 14 天每天用了多少 token，统计自它在这台 Mac 上的日志。
 - 每根浅色柱子是当天的总量，里面的实色部分是缓存读取。实色越接近顶部，说明缓存用得越好。
-- 柱子下面：缓存命中率（缓存读取 ÷ 全部提示 token）和最近 7 天的日均用量。
-- 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。鼠标悬停在柱子上能看到当天的数字。
+- 柱子下面：缓存命中率（缓存读取 ÷ 全部提示 token）和最近 7 天的日均用量。鼠标悬停在柱子上，这里会改为显示当天的总量和缓存命中率。
+- 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。
 - 在别的电脑或网页上用的不会算进来。
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每天的 token 柱子和 7 天总量" width="560"></picture></p>

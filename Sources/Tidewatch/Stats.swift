@@ -138,6 +138,24 @@ struct WindowStatsView: View {
     }
 }
 
+/// The line under a chart. While a bar is hovered it shows that bar's details instead of the summary. It keeps one
+/// full line's height either way: shrinking a long line to fit must not make the row (and the popover) shorter.
+struct ChartCaption: View {
+    let summary: String
+    let hovered: String?
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(verbatim: "Ag").hidden()
+            Text(hovered ?? summary)
+                .foregroundStyle(hovered == nil ? Theme.textSecondary : Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .font(.system(size: 11).monospacedDigit())
+    }
+}
+
 /// The 5-hour chart and its caption. Hovering a bar shows that window's time and peak use in the caption line.
 struct FiveHourColumn: View {
     let cycles: [WindowRecord]
@@ -149,11 +167,7 @@ struct FiveHourColumn: View {
         VStack(alignment: .leading, spacing: 6) {
             WindowBars(cycles: cycles, color: color, hovered: $hovered)
                 .frame(height: 28)
-            Text(hovered.map { WindowBars.describe($0) } ?? caption)
-                .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(hovered == nil ? Theme.textSecondary : Theme.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+            ChartCaption(summary: caption, hovered: hovered.map { WindowBars.describe($0) })
         }
     }
 }
@@ -253,12 +267,10 @@ struct WindowBars: View {
         let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("HHmm"); return f
     }()
 
-    /// "Nov 30, 08:59 – 13:59 · 92%"; the end shows its date too when the window crosses midnight.
+    /// "Nov 30, 08:59 – 13:59 · 92%". The end is only a time: a window lasts 5 hours.
     static func describe(_ c: WindowRecord) -> String {
-        let sameDay = Calendar.current.isDate(c.start, inSameDayAs: c.resetsAt)
-        let end = (sameDay ? time : dayTime).string(from: c.resetsAt)
         let used = Int((c.peakUsed * 100).rounded())
-        let range = "\(dayTime.string(from: c.start)) – \(end)"
+        let range = "\(dayTime.string(from: c.start)) – \(time.string(from: c.resetsAt))"
         return c.isCurrent ? L.f("%1$@ · %2$d%% so far", range, used) : "\(range) · \(used)%"
     }
 }
@@ -301,15 +313,7 @@ struct TokenStatsView: View {
                 Text(agent.name).font(.system(size: 12, weight: .bold))
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                DayBars(series: series, color: agent.color)
-                    .frame(height: 28)
-                Text(Self.caption(week))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
+            DayColumn(series: series, color: agent.color, caption: Self.caption(week))
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -347,15 +351,43 @@ struct TokenStatsView: View {
     }
 }
 
+/// The token chart and its caption. Hovering a day shows its tokens and cache hit in the caption line.
+struct DayColumn: View {
+    let series: [(day: Date, tally: TokenTally)]
+    let color: Color
+    let caption: String
+    @State private var hovered: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DayBars(series: series, color: color, hovered: $hovered)
+                .frame(height: 28)
+            ChartCaption(summary: caption, hovered: hovered.flatMap { i in
+                series.indices.contains(i) ? DayBars.describe(series[i].day, series[i].tally) : nil
+            })
+        }
+    }
+}
+
 /// One bar per day, newest on the right, sized like the quota bars. The faded bar is the day's total; the solid part
 /// inside it is cache reads, so a 99% cache hit fills almost the whole bar.
 struct DayBars: View {
     let series: [(day: Date, tally: TokenTally)]
     let color: Color
+    var hovered: Binding<Int?> = .constant(nil)
+    static let spacing: CGFloat = 2
+
+    /// The day under a point: bars are right-aligned, `barWidth` wide with `spacing` between them.
+    static func index(at x: CGFloat, chartWidth: CGFloat, count: Int, barWidth: CGFloat, spacing: CGFloat = spacing) -> Int? {
+        guard count > 0, x <= chartWidth else { return nil }
+        let left = chartWidth - (CGFloat(count) * barWidth + CGFloat(count - 1) * spacing)
+        let i = Int(((x - left) / (barWidth + spacing)).rounded(.down))
+        return (0..<count).contains(i) ? i : nil
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let spacing: CGFloat = 2
+            let spacing = Self.spacing
             let width = WindowBars.barWidth(geo.size.width, spacing: spacing)
             let top = max(1, series.map(\.tally.total).max() ?? 1)
             let scale = geo.size.height / CGFloat(top)
@@ -366,10 +398,18 @@ struct DayBars: View {
                     Rectangle().fill(Theme.track).frame(height: 1)
                 }
                 HStack(alignment: .bottom, spacing: spacing) {
-                    ForEach(Array(series.enumerated()), id: \.offset) { _, d in
+                    ForEach(Array(series.enumerated()), id: \.offset) { i, d in
                         bar(d.tally, width: width, scale: scale)
-                            .help(Self.tooltip(d.day, d.tally))
+                            .opacity(hovered.wrappedValue == nil || hovered.wrappedValue == i ? 1 : 0.45)
                     }
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p):
+                    hovered.wrappedValue = Self.index(at: p.x, chartWidth: geo.size.width, count: series.count, barWidth: width)
+                case .ended: hovered.wrappedValue = nil
                 }
             }
         }
@@ -395,8 +435,9 @@ struct DayBars: View {
         let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("EEEMMMd"); return f
     }()
 
-    static func tooltip(_ day: Date, _ t: TokenTally) -> String {
+    /// "Mon, Nov 30 · 39.2M tokens · cache hit 92%"
+    static func describe(_ day: Date, _ t: TokenTally) -> String {
         let hit = t.cacheHitRate.map { L.f(" · cache hit %d%%", Int(($0 * 100).rounded())) } ?? ""
-        return L.f("%1$@: %2$@ tokens (%3$@ cache reads)", formatter.string(from: day), Fmt.tokens(t.total), Fmt.tokens(t.cacheRead)) + hit
+        return L.f("%1$@ · %2$@ tokens", formatter.string(from: day), Fmt.tokens(t.total)) + hit
     }
 }
