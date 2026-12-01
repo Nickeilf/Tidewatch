@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-01
+
 ### Changed
 - Stats: Quota use and Tokens share one 14-day axis, from midnight 13 days ago to tonight, with the same midnight lines. Each token bar fills its day, so a day sits in the same place in both charts.
 
@@ -195,7 +197,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.17.0...HEAD
+[Unreleased]: ../../compare/v0.17.1...HEAD
+[0.17.1]: ../../compare/v0.17.0...v0.17.1
 [0.17.0]: ../../compare/v0.16.0...v0.17.0
 [0.16.0]: ../../compare/v0.15.0...v0.16.0
 [0.15.0]: ../../compare/v0.14.1...v0.15.0
