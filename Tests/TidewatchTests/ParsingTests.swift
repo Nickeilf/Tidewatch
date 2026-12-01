@@ -206,6 +206,86 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(s.averageUsed ?? 0, 0.7, accuracy: 0.001)
         XCTAssertEqual(s.maxedCount, 1)
     }
+
+    func testIdleWindowsAreNotSaved() {
+        let h = QuotaHistory(records: [])
+        let now = Date()
+        // An idle Codex window: 0% used, and the reset moves with the clock.
+        for minutes in stride(from: 0.0, through: 60, by: 15) {
+            let t = now.addingTimeInterval(minutes * 60)
+            h.record([quota(used: 0, reset: t.addingTimeInterval(5 * 3600))], at: t)
+        }
+        XCTAssertTrue(h.all.isEmpty)
+        // Once something is used the window is saved, and a later 0% reading of it keeps the peak.
+        let reset = now.addingTimeInterval(5 * 3600)
+        h.record([quota(used: 0.12, reset: reset)], at: now)
+        h.record([quota(used: 0, reset: reset.addingTimeInterval(60))], at: now)
+        XCTAssertEqual(h.all.map(\.peakUsed), [0.12])
+    }
+
+    func testStatsSkipIdleFiveHourWindowsOnly() {
+        let now = Date()
+        func rec(_ window: String, _ hoursFromNow: Double, _ used: Double) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: window,
+                         resetsAt: now.addingTimeInterval(hoursFromNow * 3600), length: 5 * 3600, peakUsed: used, lastSeen: now)
+        }
+        let records = [rec("5h", -30, 0), rec("5h", -20, 0.6), rec("5h", -10, 0), rec("weekly", 24, 0)]
+        let five = QuotaHistory.stats(records, agent: .codex, group: "codex", window: "5h", days: 7, now: now)
+        XCTAssertEqual(five.cycles.map(\.peakUsed), [0.6])
+        XCTAssertEqual(five.averageUsed ?? 0, 0.6, accuracy: 0.001)
+        let week = QuotaHistory.stats(records, agent: .codex, group: "codex", window: "weekly", days: 21, now: now)
+        XCTAssertEqual(week.cycles.count, 1, "a weekly window at 0% still shows as 0% this week")
+    }
+
+    func testBarsSitOnASevenDayTimeline() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func rec(startHoursAgo: Double, _ used: Double = 0.5) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
+                         peakUsed: used, lastSeen: now)
+        }
+        let week = 7.0 * 24
+        let old = rec(startHoursAgo: week + 2), early = rec(startHoursAgo: 100), running = rec(startHoursAgo: 1)
+        let spans = WindowBars.spans([old, early, running], now: now)
+        XCTAssertEqual(spans.count, 3)
+        // A window that started before the chart is cut at the left edge.
+        XCTAssertEqual(spans[0].from, 0)
+        XCTAssertEqual(spans[0].to, 3 / week, accuracy: 1e-9)
+        // Bars sit where their windows started, with a gap for idle time, and last 5 hours.
+        XCTAssertEqual(spans[1].from, (week - 100) / week, accuracy: 1e-9)
+        XCTAssertEqual(spans[1].to - spans[1].from, 5 / week, accuracy: 1e-9)
+        // The running window reaches past now, so it is cut at the right edge.
+        XCTAssertEqual(spans[2].from, (week - 1) / week, accuracy: 1e-9)
+        XCTAssertEqual(spans[2].to, 1)
+        // Ten hours later every bar has moved left by the same amount.
+        let later = WindowBars.spans([early], now: now.addingTimeInterval(10 * 3600))
+        XCTAssertEqual(try XCTUnwrap(later.first).from, spans[1].from - 10 / week, accuracy: 1e-9)
+        // After 7 days a window drops off.
+        XCTAssertTrue(WindowBars.spans([early], now: now.addingTimeInterval(80 * 3600)).isEmpty)
+    }
+
+    func testHoverFindsTheWindowUnderThePointer() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func rec(startHoursAgo: Double, _ used: Double) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
+                         peakUsed: used, lastSeen: now)
+        }
+        let a = rec(startHoursAgo: 50, 0.92), b = rec(startHoursAgo: 47, 0.26)   // overlapping, as Codex reports
+        let spans = WindowBars.spans([a, b], now: now)
+        let week = 7.0 * 24
+        XCTAssertEqual(WindowBars.record(at: (week - 49) / week, in: spans), a)
+        XCTAssertEqual(WindowBars.record(at: (week - 46) / week, in: spans), b, "the newer window wins where they overlap")
+        XCTAssertNil(WindowBars.record(at: (week - 30) / week, in: spans), "idle time has no window")
+    }
+
+    func testHoverTextShowsTimeAndUse() {
+        var c = WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                             resetsAt: Date().addingTimeInterval(-3600), length: 5 * 3600, peakUsed: 0.92, lastSeen: Date())
+        XCTAssertTrue(WindowBars.describe(c).hasSuffix(" · 92%"))
+        c.resetsAt = Date().addingTimeInterval(3600)
+        XCTAssertTrue(WindowBars.describe(c).hasSuffix("92% so far"))
+    }
 }
 
 final class LocalizationTests: IsolatedTestCase {

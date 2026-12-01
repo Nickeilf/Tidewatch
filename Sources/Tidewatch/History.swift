@@ -17,6 +17,9 @@ struct WindowRecord: Codable, Equatable {
     var key: String { "\(agent)|\(group)|\(window)" }
     var start: Date { resetsAt.addingTimeInterval(-length) }
     var isCurrent: Bool { resetsAt > Date() }
+    /// Codex and Antigravity report an idle 5-hour window as 0% used with a reset that keeps moving, so a
+    /// window only counts once something was used in it.
+    var wasUsed: Bool { peakUsed >= 0.005 }
 }
 
 /// Summary of one agent group's windows over a period, for the Stats tab.
@@ -81,7 +84,8 @@ final class QuotaHistory {
             records[i].peakUsed = max(records[i].peakUsed, r.peakUsed)
             records[i].lastSeen = max(records[i].lastSeen, r.lastSeen)
             if !r.groupLabel.isEmpty { records[i].groupLabel = r.groupLabel }
-        } else {
+        } else if r.window != "5h" || r.wasUsed {
+            // An idle 5-hour window would otherwise add a new 0% record every few minutes.
             records.append(r)
         }
     }
@@ -147,12 +151,14 @@ final class QuotaHistory {
 
     // MARK: Stats
 
-    /// 5-hour windows that ended (or are running) in the last `days` days, per agent group.
+    /// Windows that ended (or are running) in the last `days` days, per agent group. 5-hour windows with
+    /// nothing used are left out (older versions saved them while an agent sat idle).
     static func stats(_ records: [WindowRecord], agent: AgentKind, group: String, window: String,
                       days: Double, now: Date = Date()) -> WindowStats {
         let from = now.addingTimeInterval(-days * 86400)
         let cycles = records
             .filter { $0.agent == agent.rawValue && $0.group == group && $0.window == window && $0.resetsAt > from }
+            .filter { window != "5h" || $0.wasUsed }
             .sorted { $0.resetsAt < $1.resetsAt }
         return WindowStats(cycles: cycles)
     }

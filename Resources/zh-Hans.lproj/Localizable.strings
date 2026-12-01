@@ -47,6 +47,7 @@
 /* Stats tab */
 "Stats" = "统计";
 "5-hour windows · last 7 days" = "5 小时窗口 · 最近 7 天";
+"%1$@ · %2$d%% so far" = "%1$@ · 目前 %2$d%%";
 "used this week" = "本周已用";
 "Last week %d%%" = "上周用了 %d%%";
 "No full week yet" = "还没有完整的一周";

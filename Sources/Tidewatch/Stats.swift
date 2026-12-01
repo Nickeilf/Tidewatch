@@ -109,15 +109,7 @@ struct WindowStatsView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                WindowBars(cycles: five.cycles, color: agent.color)
-                    .frame(height: 28)
-                Text(fiveHourCaption(five))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
+            FiveHourColumn(cycles: five.cycles, color: agent.color, caption: fiveHourCaption(five))
 
             VStack(alignment: .leading, spacing: 4) {
                 if let current = week.cycles.last(where: \.isCurrent) {
@@ -146,48 +138,128 @@ struct WindowStatsView: View {
     }
 }
 
-/// One bar per window, newest on the right; height is the peak share used. The running window is dimmed.
+/// The 5-hour chart and its caption. Hovering a bar shows that window's time and peak use in the caption line.
+struct FiveHourColumn: View {
+    let cycles: [WindowRecord]
+    let color: Color
+    let caption: String
+    @State private var hovered: WindowRecord?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WindowBars(cycles: cycles, color: color, hovered: $hovered)
+                .frame(height: 28)
+            Text(hovered.map { WindowBars.describe($0) } ?? caption)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(hovered == nil ? Theme.textSecondary : Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+    }
+}
+
+/// 5-hour windows on a timeline of the last 7 days, now at the right edge. Each bar starts when its window
+/// started and is as wide as the window lasted, so idle time shows as gaps and bars move left as time passes.
+/// Height is the peak share used. The running window is dimmed and grows until it resets.
 struct WindowBars: View {
     let cycles: [WindowRecord]
     let color: Color
+    var hovered: Binding<WindowRecord?> = .constant(nil)
+    static let days: Double = 7
+    /// How many bars the token chart fits; it reuses `barWidth` so both Stats views look alike.
     static let maxBars = 36
-    private var maxBars: Int { Self.maxBars }
 
-    /// Bar width for a chart this wide. The token bars use it too, so both Stats views look alike.
     static func barWidth(_ chartWidth: CGFloat, spacing: CGFloat = 2) -> CGFloat {
         min(10, max(3, (chartWidth - spacing * CGFloat(maxBars - 1)) / CGFloat(maxBars)))
     }
 
+    /// Where each window sits, as fractions of the chart width (0 = 7 days ago, 1 = now).
+    struct Span: Equatable {
+        var record: WindowRecord
+        var from: Double
+        var to: Double
+    }
+
+    static func spans(_ cycles: [WindowRecord], now: Date, days: Double = days) -> [Span] {
+        let length = days * 86400
+        let origin = now.addingTimeInterval(-length)
+        return cycles.compactMap { c in
+            let from = max(0, c.start.timeIntervalSince(origin) / length)
+            let to = min(1, c.resetsAt.timeIntervalSince(origin) / length)
+            return to > from ? Span(record: c, from: from, to: to) : nil
+        }
+    }
+
+    /// The window under a point on the chart; the newest one wins where windows overlap.
+    static func record(at x: Double, in spans: [Span]) -> WindowRecord? {
+        spans.last { x >= $0.from && x <= $0.to }?.record
+    }
+
     var body: some View {
-        GeometryReader { geo in
-            let shown = Array(cycles.suffix(maxBars))
-            let spacing: CGFloat = 2
-            let width = Self.barWidth(geo.size.width)
-            ZStack(alignment: .bottomTrailing) {
-                // Faint baseline and 100% line give the bars a scale.
-                VStack(spacing: 0) {
-                    Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
-                    Spacer(minLength: 0)
-                    Rectangle().fill(Theme.track).frame(height: 1)
-                }
-                HStack(alignment: .bottom, spacing: spacing) {
-                    ForEach(Array(shown.enumerated()), id: \.offset) { _, c in
+        TimelineView(.everyMinute) { context in
+            GeometryReader { geo in
+                let w = geo.size.width
+                let spans = Self.spans(cycles, now: context.date)
+                ZStack(alignment: .bottomLeading) {
+                    // Faint 100% line and baseline give the bars a scale; ticks mark midnight.
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(Theme.track).frame(height: 1)
+                    }
+                    ForEach(Self.midnights(now: context.date), id: \.self) { x in
+                        Rectangle().fill(Theme.track.opacity(0.6))
+                            .frame(width: 1, height: geo.size.height)
+                            .offset(x: w * x)
+                    }
+                    ForEach(spans, id: \.record.resetsAt) { span in
+                        let isHovered = hovered.wrappedValue == span.record
                         RoundedRectangle(cornerRadius: 1.5)
-                            .fill(color.opacity(c.isCurrent ? 0.45 : 1))
-                            .frame(width: width, height: max(2, geo.size.height * CGFloat(min(1, c.peakUsed))))
-                            .help(Self.tooltip(c))
+                            .fill(color.opacity(span.record.isCurrent ? 0.45 : 1))
+                            .opacity(hovered.wrappedValue == nil || isHovered ? 1 : 0.45)
+                            .frame(width: max(2, w * (span.to - span.from) - 1),
+                                   height: max(2, geo.size.height * CGFloat(min(1, span.record.peakUsed))))
+                            .offset(x: w * span.from)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let p): hovered.wrappedValue = Self.record(at: p.x / max(1, w), in: spans)
+                    case .ended: hovered.wrappedValue = nil
                     }
                 }
             }
         }
     }
 
-    private static let formatter: DateFormatter = {
+    /// Midnights in the last 7 days, as fractions of the chart width.
+    static func midnights(now: Date, days: Double = days) -> [Double] {
+        let length = days * 86400
+        let origin = now.addingTimeInterval(-length)
+        var out: [Double] = []
+        var day = Calendar.current.startOfDay(for: now)
+        while day > origin {
+            out.append(day.timeIntervalSince(origin) / length)
+            day = Calendar.current.date(byAdding: .day, value: -1, to: day) ?? origin
+        }
+        return out.reversed()
+    }
+
+    private static let dayTime: DateFormatter = {
         let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMdHHmm"); return f
     }()
+    private static let time: DateFormatter = {
+        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("HHmm"); return f
+    }()
 
-    static func tooltip(_ c: WindowRecord) -> String {
-        "\(formatter.string(from: c.start)) – \(formatter.string(from: c.resetsAt)): \(Int((c.peakUsed * 100).rounded()))%"
+    /// "Nov 30, 08:59 – 13:59 · 92%"; the end shows its date too when the window crosses midnight.
+    static func describe(_ c: WindowRecord) -> String {
+        let sameDay = Calendar.current.isDate(c.start, inSameDayAs: c.resetsAt)
+        let end = (sameDay ? time : dayTime).string(from: c.resetsAt)
+        let used = Int((c.peakUsed * 100).rounded())
+        let range = "\(dayTime.string(from: c.start)) – \(end)"
+        return c.isCurrent ? L.f("%1$@ · %2$d%% so far", range, used) : "\(range) · \(used)%"
     }
 }
 
