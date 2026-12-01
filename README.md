@@ -170,7 +170,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 **Stats tab.** Switch between **Quota use** and **Tokens** at the top left. Both views have the same size, so switching doesn't move the popover.
 
-*Quota use* puts each 5-hour window you used on a timeline of the last 7 days, with now at the right edge. A bar sits where its window started, its height is that window's peak use, and faint lines mark midnight. Idle time shows as a gap, and bars move left as time passes.
+*Quota use* puts each 5-hour window you used on a timeline of the last 14 days, the same span as the Tokens chart, with now at the right edge. A bar sits where its window started, its height is that window's peak use, and faint lines mark midnight. Idle time shows as a gap, and bars move left as time passes.
 - Below the bars: how many windows you used, their average use, and how many you maxed out. Hover a bar to see its time and peak use there instead.
 - On the right: this week's usage so far and last week's total.
 - Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.

@@ -237,14 +237,14 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(week.cycles.count, 1, "a weekly window at 0% still shows as 0% this week")
     }
 
-    func testBarsSitOnASevenDayTimeline() throws {
+    func testBarsSitOnAFourteenDayTimeline() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func rec(startHoursAgo: Double, _ used: Double = 0.5) -> WindowRecord {
             WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
                          resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
                          peakUsed: used, lastSeen: now)
         }
-        let week = 7.0 * 24
+        let week = 14.0 * 24
         let old = rec(startHoursAgo: week + 2), early = rec(startHoursAgo: 100), running = rec(startHoursAgo: 1)
         let spans = WindowBars.spans([old, early, running], now: now)
         XCTAssertEqual(spans.count, 3)
@@ -260,8 +260,24 @@ final class HistoryTests: IsolatedTestCase {
         // Ten hours later every bar has moved left by the same amount.
         let later = WindowBars.spans([early], now: now.addingTimeInterval(10 * 3600))
         XCTAssertEqual(try XCTUnwrap(later.first).from, spans[1].from - 10 / week, accuracy: 1e-9)
-        // After 7 days a window drops off.
-        XCTAssertTrue(WindowBars.spans([early], now: now.addingTimeInterval(80 * 3600)).isEmpty)
+        // After 14 days a window drops off.
+        XCTAssertFalse(WindowBars.spans([early], now: now.addingTimeInterval(200 * 3600)).isEmpty)
+        XCTAssertTrue(WindowBars.spans([early], now: now.addingTimeInterval(250 * 3600)).isEmpty)
+    }
+
+    func testQuotaBarsAreAsWideAsTokenBars() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func rec(startHoursAgo: Double) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
+                         peakUsed: 0.5, lastSeen: now)
+        }
+        let chart: CGFloat = 190   // the chart column in the 560 pt popover
+        let width = Double(WindowBars.barWidth(chart) / chart)
+        let drawn = WindowBars.drawn(WindowBars.spans([rec(startHoursAgo: 100), rec(startHoursAgo: 1)], now: now), chartWidth: chart)
+        XCTAssertEqual(drawn[0].from, (336 - 100) / 336, accuracy: 1e-9, "a bar still starts where its window started")
+        for d in drawn { XCTAssertEqual(d.to - d.from, width, accuracy: 1e-9) }
+        XCTAssertEqual(drawn[1].to, 1, accuracy: 1e-9, "the running window stays inside the chart")
     }
 
     func testHoverFindsTheWindowUnderThePointer() {
@@ -273,7 +289,7 @@ final class HistoryTests: IsolatedTestCase {
         }
         let a = rec(startHoursAgo: 50, 0.92), b = rec(startHoursAgo: 47, 0.26)   // overlapping, as Codex reports
         let spans = WindowBars.spans([a, b], now: now)
-        let week = 7.0 * 24
+        let week = 14.0 * 24
         XCTAssertEqual(WindowBars.record(at: (week - 49) / week, in: spans), a)
         XCTAssertEqual(WindowBars.record(at: (week - 46) / week, in: spans), b, "the newer window wins where they overlap")
         XCTAssertNil(WindowBars.record(at: (week - 30) / week, in: spans), "idle time has no window")
@@ -288,7 +304,7 @@ final class HistoryTests: IsolatedTestCase {
         // The end is only a time, even across midnight, so the line stays short.
         let evening = Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))!
         c.resetsAt = evening.addingTimeInterval(5 * 3600)
-        XCTAssertEqual(WindowBars.describe(c).components(separatedBy: " – ").last?.hasPrefix("03:00"), true)
+        XCTAssertEqual(WindowBars.describe(c).components(separatedBy: "–").last?.hasPrefix("03:00"), true)
     }
 
     @MainActor
@@ -315,8 +331,21 @@ final class HistoryTests: IsolatedTestCase {
     func testTokenHoverTextShowsDayTotalAndCacheHit() {
         let t = TokenTally(input: 100, cacheWrite: 0, cacheRead: 800, output: 100)
         let text = DayBars.describe(Date(), t)
-        XCTAssertTrue(text.contains(" tokens"), text)
-        XCTAssertTrue(text.contains("cache hit"), text)
+        XCTAssertTrue(text.contains("cache hit 89%"), text)
+    }
+
+    /// The hover line must fit the chart column unshrunk, or its end (the cache hit) is cut off.
+    @MainActor
+    func testHoverTextsFitTheChartColumn() {
+        func width(_ text: String) -> CGFloat {
+            NSHostingView(rootView: Text(verbatim: text).font(.system(size: 11).monospacedDigit()).fixedSize()).fittingSize.width
+        }
+        let september = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 30))!
+        let big = TokenTally(input: 1, cacheWrite: 0, cacheRead: 999_000_000, output: 0)
+        XCTAssertLessThanOrEqual(width(DayBars.describe(september, big)), 190, DayBars.describe(september, big))
+        let c = WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                             resetsAt: Date().addingTimeInterval(3600), length: 5 * 3600, peakUsed: 1, lastSeen: Date())
+        XCTAssertLessThanOrEqual(width(WindowBars.describe(c)), 190, WindowBars.describe(c))
     }
 }
 

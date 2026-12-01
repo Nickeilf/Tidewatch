@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
-- Stats → Quota use draws the 5-hour windows on a timeline of the last 7 days: each bar sits where its window started, idle time shows as a gap, and bars move left as time passes. Hover a bar to see its time and peak use.
+- Stats → Quota use draws the 5-hour windows on a timeline of the last 14 days, matching the Tokens chart: each bar sits where its window started, as wide as a token bar, idle time shows as a gap, and bars move left as time passes. Hover a bar to see its time and peak use.
 - Stats → Tokens: hover a day's bar to see its total and cache hit.
 
 ### Fixed

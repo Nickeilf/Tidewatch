@@ -77,7 +77,7 @@ struct WindowStatsView: View {
             } else {
                 LazyVGrid(columns: columns, alignment: .leading) {
                     picker
-                    Text(L.t("5-hour windows · last 7 days"))
+                    Text(L.t("5-hour windows · last 14 days"))
                     Text(L.t("Weekly"))
                 }
                 .font(.system(size: 11))
@@ -96,7 +96,7 @@ struct WindowStatsView: View {
     }
 
     private func row(agent: AgentKind, group: String, label: String) -> some View {
-        let five = QuotaHistory.stats(store.history, agent: agent, group: group, window: "5h", days: 7)
+        let five = QuotaHistory.stats(store.history, agent: agent, group: group, window: "5h", days: WindowBars.days)
         let week = QuotaHistory.stats(store.history, agent: agent, group: group, window: "weekly", days: 21)
         return LazyVGrid(columns: columns, alignment: .leading) {
             HStack(spacing: 8) {
@@ -172,14 +172,14 @@ struct FiveHourColumn: View {
     }
 }
 
-/// 5-hour windows on a timeline of the last 7 days, now at the right edge. Each bar starts when its window
-/// started and is as wide as the window lasted, so idle time shows as gaps and bars move left as time passes.
-/// Height is the peak share used. The running window is dimmed and grows until it resets.
+/// 5-hour windows on a timeline of the last 14 days (like the token chart), now at the right edge. Each bar sits where
+/// its window started, as wide as a token bar, so idle time shows as gaps and bars move left as time passes.
+/// Height is the peak share used. The running window is dimmed.
 struct WindowBars: View {
     let cycles: [WindowRecord]
     let color: Color
     var hovered: Binding<WindowRecord?> = .constant(nil)
-    static let days: Double = 7
+    static let days: Double = 14
     /// How many bars the token chart fits; it reuses `barWidth` so both Stats views look alike.
     static let maxBars = 36
 
@@ -187,7 +187,7 @@ struct WindowBars: View {
         min(10, max(3, (chartWidth - spacing * CGFloat(maxBars - 1)) / CGFloat(maxBars)))
     }
 
-    /// Where each window sits, as fractions of the chart width (0 = 7 days ago, 1 = now).
+    /// Where each window sits, as fractions of the chart width (0 = 14 days ago, 1 = now).
     struct Span: Equatable {
         var record: WindowRecord
         var from: Double
@@ -204,7 +204,17 @@ struct WindowBars: View {
         }
     }
 
-    /// The window under a point on the chart; the newest one wins where windows overlap.
+    /// The bars as drawn: each starts where its window started and is `barWidth` wide, kept inside the chart.
+    static func drawn(_ spans: [Span], chartWidth: CGFloat) -> [Span] {
+        guard chartWidth > 0 else { return [] }
+        let width = Double(barWidth(chartWidth) / chartWidth)
+        return spans.map { s in
+            let from = min(s.from, 1 - width)
+            return Span(record: s.record, from: from, to: from + width)
+        }
+    }
+
+    /// The window under a point on the chart; the newest one wins where bars overlap.
     static func record(at x: Double, in spans: [Span]) -> WindowRecord? {
         spans.last { x >= $0.from && x <= $0.to }?.record
     }
@@ -213,7 +223,7 @@ struct WindowBars: View {
         TimelineView(.everyMinute) { context in
             GeometryReader { geo in
                 let w = geo.size.width
-                let spans = Self.spans(cycles, now: context.date)
+                let spans = Self.drawn(Self.spans(cycles, now: context.date), chartWidth: w)
                 ZStack(alignment: .bottomLeading) {
                     // Faint 100% line and baseline give the bars a scale; ticks mark midnight.
                     VStack(spacing: 0) {
@@ -231,7 +241,7 @@ struct WindowBars: View {
                         RoundedRectangle(cornerRadius: 1.5)
                             .fill(color.opacity(span.record.isCurrent ? 0.45 : 1))
                             .opacity(hovered.wrappedValue == nil || isHovered ? 1 : 0.45)
-                            .frame(width: max(2, w * (span.to - span.from) - 1),
+                            .frame(width: w * (span.to - span.from),
                                    height: max(2, geo.size.height * CGFloat(min(1, span.record.peakUsed))))
                             .offset(x: w * span.from)
                     }
@@ -247,7 +257,7 @@ struct WindowBars: View {
         }
     }
 
-    /// Midnights in the last 7 days, as fractions of the chart width.
+    /// Midnights in the last 14 days, as fractions of the chart width.
     static func midnights(now: Date, days: Double = days) -> [Double] {
         let length = days * 86400
         let origin = now.addingTimeInterval(-length)
@@ -260,17 +270,17 @@ struct WindowBars: View {
         return out.reversed()
     }
 
-    private static let dayTime: DateFormatter = {
-        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMdHHmm"); return f
+    private static let day: DateFormatter = {
+        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMd"); return f
     }()
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("HHmm"); return f
     }()
 
-    /// "Nov 30, 08:59 – 13:59 · 92%". The end is only a time: a window lasts 5 hours.
+    /// "Nov 30 08:59–13:59 · 92%". The end is only a time: a window lasts 5 hours.
     static func describe(_ c: WindowRecord) -> String {
         let used = Int((c.peakUsed * 100).rounded())
-        let range = "\(dayTime.string(from: c.start)) – \(time.string(from: c.resetsAt))"
+        let range = "\(day.string(from: c.start)) \(time.string(from: c.start))–\(time.string(from: c.resetsAt))"
         return c.isCurrent ? L.f("%1$@ · %2$d%% so far", range, used) : "\(range) · \(used)%"
     }
 }
@@ -432,12 +442,12 @@ struct DayBars: View {
     }
 
     private static let formatter: DateFormatter = {
-        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("EEEMMMd"); return f
+        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMd"); return f
     }()
 
-    /// "Mon, Nov 30 · 39.2M tokens · cache hit 92%"
+    /// "Nov 30 · 39.2M · cache hit 92%": short enough to fit the column without being cut.
     static func describe(_ day: Date, _ t: TokenTally) -> String {
         let hit = t.cacheHitRate.map { L.f(" · cache hit %d%%", Int(($0 * 100).rounded())) } ?? ""
-        return L.f("%1$@ · %2$@ tokens", formatter.string(from: day), Fmt.tokens(t.total)) + hit
+        return "\(formatter.string(from: day)) · \(Fmt.tokens(t.total))" + hit
     }
 }
