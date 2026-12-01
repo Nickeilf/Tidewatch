@@ -205,13 +205,20 @@ struct WindowBars: View {
     }
 
     /// The bars as drawn: each starts where its window started and is `barWidth` wide, kept inside the chart.
-    static func drawn(_ spans: [Span], chartWidth: CGFloat) -> [Span] {
+    /// Back-to-back windows would touch, so a bar that would come within `spacing` of the next one moves left,
+    /// leaving the same gap as between token bars.
+    static func drawn(_ spans: [Span], chartWidth: CGFloat, spacing: CGFloat = DayBars.spacing) -> [Span] {
         guard chartWidth > 0 else { return [] }
-        let width = Double(barWidth(chartWidth) / chartWidth)
-        return spans.map { s in
-            let from = min(s.from, 1 - width)
-            return Span(record: s.record, from: from, to: from + width)
+        let width = Double(barWidth(chartWidth, spacing: spacing) / chartWidth)
+        let gap = Double(spacing / chartWidth)
+        var limit = 1.0   // where the next (newer) bar starts
+        var out: [Span] = []
+        for s in spans.sorted(by: { $0.from < $1.from }).reversed() {
+            let from = min(s.from, limit - width - (out.isEmpty ? 0 : gap))
+            out.append(Span(record: s.record, from: from, to: from + width))
+            limit = from
         }
+        return out.reversed()
     }
 
     /// The window under a point on the chart; the newest one wins where bars overlap.

@@ -280,6 +280,24 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(drawn[1].to, 1, accuracy: 1e-9, "the running window stays inside the chart")
     }
 
+    func testBackToBackQuotaBarsKeepAGap() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func rec(startHoursAgo: Double) -> WindowRecord {
+            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
+                         peakUsed: 0.5, lastSeen: now)
+        }
+        let chart: CGFloat = 190
+        // Three windows back to back, and one Codex reported overlapping the last of them.
+        let cycles = [rec(startHoursAgo: 40), rec(startHoursAgo: 35), rec(startHoursAgo: 30), rec(startHoursAgo: 28)]
+        let drawn = WindowBars.drawn(WindowBars.spans(cycles, now: now), chartWidth: chart)
+        XCTAssertEqual(drawn.map(\.record), cycles)
+        for (a, b) in zip(drawn, drawn.dropFirst()) {
+            XCTAssertGreaterThanOrEqual((b.from - a.to) * Double(chart), Double(DayBars.spacing) - 1e-9)
+        }
+        XCTAssertEqual(drawn[3].from, (336 - 28) / 336, accuracy: 1e-9, "the newest bar stays where its window started")
+    }
+
     func testHoverFindsTheWindowUnderThePointer() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func rec(startHoursAgo: Double, _ used: Double) -> WindowRecord {
