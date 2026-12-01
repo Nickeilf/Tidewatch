@@ -4,8 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
 ### Changed
-- Stats → Quota use draws the 5-hour windows on a timeline of the last 14 days, matching the Tokens chart: each bar sits where its window started, as wide as a token bar, idle time shows as a gap, and bars move left as time passes. Hover a bar to see its time and peak use.
+- Stats → Quota use draws the 5-hour windows on a timeline of the last 14 days, matching the Tokens chart: each bar sits where its window started, as wide as a token bar, idle time shows as a gap, and bars move left as time passes, with a small gap between back-to-back windows. Hover a bar to see its time and peak use.
 - Stats → Tokens: hover a day's bar to see its total and cache hit.
 
 ### Fixed
@@ -190,7 +192,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.16.0...HEAD
+[Unreleased]: ../../compare/v0.17.0...HEAD
+[0.17.0]: ../../compare/v0.16.0...v0.17.0
 [0.16.0]: ../../compare/v0.15.0...v0.16.0
 [0.15.0]: ../../compare/v0.14.1...v0.15.0
 [0.14.1]: ../../compare/v0.14.0...v0.14.1
