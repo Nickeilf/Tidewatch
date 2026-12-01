@@ -237,80 +237,86 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(week.cycles.count, 1, "a weekly window at 0% still shows as 0% this week")
     }
 
-    func testBarsSitOnAFourteenDayTimeline() throws {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        func rec(startHoursAgo: Double, _ used: Double = 0.5) -> WindowRecord {
-            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
-                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
-                         peakUsed: used, lastSeen: now)
-        }
-        let week = 14.0 * 24
-        let old = rec(startHoursAgo: week + 2), early = rec(startHoursAgo: 100), running = rec(startHoursAgo: 1)
+    /// Noon on Nov 30: the axis runs from Nov 17 00:00 to Dec 1 00:00, 336 hours, with now at hour 324.
+    private let axisNow = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))!
+    private func x(hoursAgo h: Double) -> Double { (324 - h) / 336 }
+    private func rec(startHoursAgo h: Double, _ used: Double = 0.5, now: Date? = nil) -> WindowRecord {
+        let now = now ?? axisNow
+        return WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
+                            resetsAt: now.addingTimeInterval((-h + 5) * 3600), length: 5 * 3600, peakUsed: used, lastSeen: now)
+    }
+
+    func testBarsSitOnTheSharedDayAxis() throws {
+        let now = axisNow
+        let old = rec(startHoursAgo: 326), early = rec(startHoursAgo: 100), running = rec(startHoursAgo: 1)
         let spans = WindowBars.spans([old, early, running], now: now)
         XCTAssertEqual(spans.count, 3)
         // A window that started before the chart is cut at the left edge.
         XCTAssertEqual(spans[0].from, 0)
-        XCTAssertEqual(spans[0].to, 3 / week, accuracy: 1e-9)
+        XCTAssertEqual(spans[0].to, 3.0 / 336, accuracy: 1e-9)
         // Bars sit where their windows started, with a gap for idle time, and last 5 hours.
-        XCTAssertEqual(spans[1].from, (week - 100) / week, accuracy: 1e-9)
-        XCTAssertEqual(spans[1].to - spans[1].from, 5 / week, accuracy: 1e-9)
-        // The running window reaches past now, so it is cut at the right edge.
-        XCTAssertEqual(spans[2].from, (week - 1) / week, accuracy: 1e-9)
-        XCTAssertEqual(spans[2].to, 1)
-        // Ten hours later every bar has moved left by the same amount.
-        let later = WindowBars.spans([early], now: now.addingTimeInterval(10 * 3600))
-        XCTAssertEqual(try XCTUnwrap(later.first).from, spans[1].from - 10 / week, accuracy: 1e-9)
-        // After 14 days a window drops off.
-        XCTAssertFalse(WindowBars.spans([early], now: now.addingTimeInterval(200 * 3600)).isEmpty)
-        XCTAssertTrue(WindowBars.spans([early], now: now.addingTimeInterval(250 * 3600)).isEmpty)
+        XCTAssertEqual(spans[1].from, x(hoursAgo: 100), accuracy: 1e-9)
+        XCTAssertEqual(spans[1].to - spans[1].from, 5.0 / 336, accuracy: 1e-9)
+        XCTAssertEqual(spans[2].from, x(hoursAgo: 1), accuracy: 1e-9)
+        // Bars move left a day at a time, as the axis does.
+        let tomorrow = WindowBars.spans([early], now: now.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(try XCTUnwrap(tomorrow.first).from, spans[1].from - 24.0 / 336, accuracy: 1e-9)
+        // Once its day leaves the axis, a window drops off.
+        XCTAssertFalse(WindowBars.spans([early], now: now.addingTimeInterval(9 * 86400)).isEmpty)
+        XCTAssertTrue(WindowBars.spans([early], now: now.addingTimeInterval(10 * 86400)).isEmpty)
+        // Midnight lines split the axis into 14 equal days.
+        let midnights = DayAxis.midnights(now: now)
+        XCTAssertEqual(midnights.count, 13)
+        for (k, m) in midnights.enumerated() { XCTAssertEqual(m, Double(k + 1) / 14, accuracy: 1e-9) }
     }
 
-    func testQuotaBarsAreAsWideAsTokenBars() {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        func rec(startHoursAgo: Double) -> WindowRecord {
-            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
-                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
-                         peakUsed: 0.5, lastSeen: now)
+    func testTokenDaysLineUpWithQuotaDays() {
+        let days = (0..<14).reversed().map { Calendar.current.date(byAdding: .day, value: -$0, to: Calendar.current.startOfDay(for: axisNow))! }
+        let slots = DayBars.slots(days)
+        XCTAssertEqual(slots.count, 14)
+        let midnights = DayAxis.midnights(now: axisNow)
+        for (i, slot) in slots.enumerated() {
+            XCTAssertEqual(slot.from, i == 0 ? 0 : midnights[i - 1], accuracy: 1e-9)
+            XCTAssertEqual(slot.to, i == 13 ? 1 : midnights[i], accuracy: 1e-9)
+            // A 5-hour window that started on this day sits inside this day's token bar.
+            let noon = WindowBars.spans([rec(startHoursAgo: Double(13 - i) * 24)], now: axisNow)
+            XCTAssertTrue(noon.first.map { $0.from >= slot.from && $0.from < slot.to } ?? false, "day \(i)")
         }
+        XCTAssertEqual(DayBars.index(at: 0.5 / 14, in: slots), 0)
+        XCTAssertEqual(DayBars.index(at: 13.5 / 14, in: slots), 13)
+        XCTAssertNil(DayBars.index(at: 1, in: slots))
+        XCTAssertTrue(DayBars.slots([]).isEmpty)
+    }
+
+    func testQuotaBarsKeepTheirWidthInsideTheChart() {
         let chart: CGFloat = 190   // the chart column in the 560 pt popover
         let width = Double(WindowBars.barWidth(chart) / chart)
-        let drawn = WindowBars.drawn(WindowBars.spans([rec(startHoursAgo: 100), rec(startHoursAgo: 1)], now: now), chartWidth: chart)
-        XCTAssertEqual(drawn[0].from, (336 - 100) / 336, accuracy: 1e-9, "a bar still starts where its window started")
+        let late = axisNow.addingTimeInterval(11 * 3600 + 59 * 60)   // 23:59, same day
+        let drawn = WindowBars.drawn(WindowBars.spans([rec(startHoursAgo: 100), rec(startHoursAgo: 0, now: late)], now: late),
+                                     chartWidth: chart)
+        XCTAssertEqual(drawn[0].from, x(hoursAgo: 100), accuracy: 1e-9, "a bar starts where its window started")
         for d in drawn { XCTAssertEqual(d.to - d.from, width, accuracy: 1e-9) }
-        XCTAssertEqual(drawn[1].to, 1, accuracy: 1e-9, "the running window stays inside the chart")
+        XCTAssertEqual(drawn[1].to, 1, accuracy: 1e-9, "a window started just before midnight stays inside the chart")
     }
 
     func testBackToBackQuotaBarsKeepAGap() {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        func rec(startHoursAgo: Double) -> WindowRecord {
-            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
-                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
-                         peakUsed: 0.5, lastSeen: now)
-        }
         let chart: CGFloat = 190
         // Three windows back to back, and one Codex reported overlapping the last of them.
         let cycles = [rec(startHoursAgo: 40), rec(startHoursAgo: 35), rec(startHoursAgo: 30), rec(startHoursAgo: 28)]
-        let drawn = WindowBars.drawn(WindowBars.spans(cycles, now: now), chartWidth: chart)
+        let drawn = WindowBars.drawn(WindowBars.spans(cycles, now: axisNow), chartWidth: chart)
         XCTAssertEqual(drawn.map(\.record), cycles)
         for (a, b) in zip(drawn, drawn.dropFirst()) {
             XCTAssertGreaterThanOrEqual((b.from - a.to) * Double(chart), Double(DayBars.spacing) - 1e-9)
         }
-        XCTAssertEqual(drawn[3].from, (336 - 28) / 336, accuracy: 1e-9, "the newest bar stays where its window started")
+        XCTAssertEqual(drawn[3].from, x(hoursAgo: 28), accuracy: 1e-9, "the newest bar stays where its window started")
     }
 
     func testHoverFindsTheWindowUnderThePointer() {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        func rec(startHoursAgo: Double, _ used: Double) -> WindowRecord {
-            WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
-                         resetsAt: now.addingTimeInterval((-startHoursAgo + 5) * 3600), length: 5 * 3600,
-                         peakUsed: used, lastSeen: now)
-        }
         let a = rec(startHoursAgo: 50, 0.92), b = rec(startHoursAgo: 47, 0.26)   // overlapping, as Codex reports
-        let spans = WindowBars.spans([a, b], now: now)
-        let week = 14.0 * 24
-        XCTAssertEqual(WindowBars.record(at: (week - 49) / week, in: spans), a)
-        XCTAssertEqual(WindowBars.record(at: (week - 46) / week, in: spans), b, "the newer window wins where they overlap")
-        XCTAssertNil(WindowBars.record(at: (week - 30) / week, in: spans), "idle time has no window")
+        let spans = WindowBars.spans([a, b], now: axisNow)
+        XCTAssertEqual(WindowBars.record(at: x(hoursAgo: 49), in: spans), a)
+        XCTAssertEqual(WindowBars.record(at: x(hoursAgo: 46), in: spans), b, "the newer window wins where they overlap")
+        XCTAssertNil(WindowBars.record(at: x(hoursAgo: 30), in: spans), "idle time has no window")
     }
 
     func testHoverTextShowsTimeAndUse() {
@@ -334,16 +340,6 @@ final class HistoryTests: IsolatedTestCase {
         }
         let long = "Nov 29, 22:00 – 03:00 · 19% so far, and then some more text that has to shrink"
         XCTAssertEqual(height(long), height(nil))
-    }
-
-    func testTokenHoverFindsTheDayUnderThePointer() {
-        // Three 10 pt bars with 2 pt gaps, right-aligned in a 100 pt chart: they span 66...100.
-        XCTAssertNil(DayBars.index(at: 60, chartWidth: 100, count: 3, barWidth: 10))
-        XCTAssertEqual(DayBars.index(at: 66, chartWidth: 100, count: 3, barWidth: 10), 0)
-        XCTAssertEqual(DayBars.index(at: 83, chartWidth: 100, count: 3, barWidth: 10), 1)
-        XCTAssertEqual(DayBars.index(at: 99, chartWidth: 100, count: 3, barWidth: 10), 2)
-        XCTAssertNil(DayBars.index(at: 101, chartWidth: 100, count: 3, barWidth: 10))
-        XCTAssertNil(DayBars.index(at: 50, chartWidth: 100, count: 0, barWidth: 10))
     }
 
     func testTokenHoverTextShowsDayTotalAndCacheHit() {

@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Stats: Quota use and Tokens share one 14-day axis, from midnight 13 days ago to tonight, with the same midnight lines. Each token bar fills its day, so a day sits in the same place in both charts.
+
 ## [0.17.0] - 2026-12-01
 
 ### Changed

@@ -170,7 +170,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 **Stats tab.** Switch between **Quota use** and **Tokens** at the top left. Both views have the same size, so switching doesn't move the popover.
 
-*Quota use* puts each 5-hour window you used on a timeline of the last 14 days, the same span as the Tokens chart, with now at the right edge. A bar sits where its window started, its height is that window's peak use, and faint lines mark midnight. Idle time shows as a gap, and bars move left as time passes.
+*Quota use* puts each 5-hour window you used on a timeline of the last 14 days, today on the right. Both Stats charts share this axis, with faint lines at midnight, so a day sits in the same place in each. A bar sits where its window started, and its height is that window's peak use. Idle time shows as a gap, and bars move left a day at a time.
 - Below the bars: how many windows you used, their average use, and how many you maxed out. Hover a bar to see its time and peak use there instead.
 - On the right: this week's usage so far and last week's total.
 - Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.
@@ -178,7 +178,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
 *Tokens* shows how many tokens each agent used per day over the last 14 days, counted from its own logs on this Mac.
-- Each faded bar is that day's total, and the solid part inside it is cache reads. The closer the solid part is to the top, the better the cache is working.
+- Each bar fills its day between the midnight lines, under the same day in Quota use. The faded bar is that day's total, and the solid part inside it is cache reads. The closer the solid part is to the top, the better the cache is working.
 - Below the bars: the cache hit rate (cache reads ÷ all prompt tokens) and the daily average over the last 7 days. Hover a bar to see that day's total and cache hit there instead.
 - On the right: the total for the last 7 days and the change from the 7 before.
 - Use on other machines or on the web isn't counted.

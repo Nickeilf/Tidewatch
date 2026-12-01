@@ -96,7 +96,7 @@ struct WindowStatsView: View {
     }
 
     private func row(agent: AgentKind, group: String, label: String) -> some View {
-        let five = QuotaHistory.stats(store.history, agent: agent, group: group, window: "5h", days: WindowBars.days)
+        let five = QuotaHistory.stats(store.history, agent: agent, group: group, window: "5h", days: DayAxis.span())
         let week = QuotaHistory.stats(store.history, agent: agent, group: group, window: "weekly", days: 21)
         return LazyVGrid(columns: columns, alignment: .leading) {
             HStack(spacing: 8) {
@@ -172,34 +172,78 @@ struct FiveHourColumn: View {
     }
 }
 
-/// 5-hour windows on a timeline of the last 14 days (like the token chart), now at the right edge. Each bar sits where
-/// its window started, as wide as a token bar, so idle time shows as gaps and bars move left as time passes.
-/// Height is the peak share used. The running window is dimmed.
+/// The x-axis both Stats charts share, so a day sits in the same place in each: the last 14 calendar days, today
+/// included, from midnight 13 days ago to tonight's midnight. Faint lines mark each midnight.
+enum DayAxis {
+    static let days = 14
+
+    static func bounds(now: Date) -> (from: Date, to: Date) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        return (cal.date(byAdding: .day, value: -(days - 1), to: today)!, cal.date(byAdding: .day, value: 1, to: today)!)
+    }
+
+    /// Where a moment falls, as a fraction of the chart width (0 = left edge, 1 = tonight's midnight).
+    static func position(_ date: Date, now: Date) -> Double {
+        let b = bounds(now: now)
+        return date.timeIntervalSince(b.from) / b.to.timeIntervalSince(b.from)
+    }
+
+    /// The midnights between the days.
+    static func midnights(now: Date) -> [Double] {
+        let from = bounds(now: now).from
+        return (1..<days).map { position(Calendar.current.date(byAdding: .day, value: $0, to: from)!, now: now) }
+    }
+
+    /// How far back the charts reach, in days, for the numbers under them.
+    static func span(now: Date = Date()) -> Double { now.timeIntervalSince(bounds(now: now).from) / 86400 }
+
+    /// The faint 100% line, baseline and midnight lines behind both charts.
+    struct Grid: View {
+        let now: Date
+        var body: some View {
+            GeometryReader { geo in
+                ZStack(alignment: .bottomLeading) {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().fill(Theme.track).frame(height: 1)
+                    }
+                    ForEach(DayAxis.midnights(now: now), id: \.self) { x in
+                        Rectangle().fill(Theme.track.opacity(0.6))
+                            .frame(width: 1, height: geo.size.height)
+                            .offset(x: geo.size.width * x)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 5-hour windows on the shared 14-day axis. Each bar sits where its window started, so idle time shows as gaps and
+/// bars move left day by day. Height is the peak share used. The running window is dimmed.
 struct WindowBars: View {
     let cycles: [WindowRecord]
     let color: Color
     var hovered: Binding<WindowRecord?> = .constant(nil)
-    static let days: Double = 14
-    /// How many bars the token chart fits; it reuses `barWidth` so both Stats views look alike.
+    /// 5-hour bars are 1/36 of the chart wide: about 3 pt in the popover.
     static let maxBars = 36
 
     static func barWidth(_ chartWidth: CGFloat, spacing: CGFloat = 2) -> CGFloat {
         min(10, max(3, (chartWidth - spacing * CGFloat(maxBars - 1)) / CGFloat(maxBars)))
     }
 
-    /// Where each window sits, as fractions of the chart width (0 = 14 days ago, 1 = now).
+    /// Where each window sits, as fractions of the chart width (see `DayAxis`).
     struct Span: Equatable {
         var record: WindowRecord
         var from: Double
         var to: Double
     }
 
-    static func spans(_ cycles: [WindowRecord], now: Date, days: Double = days) -> [Span] {
-        let length = days * 86400
-        let origin = now.addingTimeInterval(-length)
-        return cycles.compactMap { c in
-            let from = max(0, c.start.timeIntervalSince(origin) / length)
-            let to = min(1, c.resetsAt.timeIntervalSince(origin) / length)
+    static func spans(_ cycles: [WindowRecord], now: Date) -> [Span] {
+        cycles.compactMap { c in
+            let from = max(0, DayAxis.position(c.start, now: now))
+            let to = min(1, DayAxis.position(c.resetsAt, now: now))
             return to > from ? Span(record: c, from: from, to: to) : nil
         }
     }
@@ -232,17 +276,7 @@ struct WindowBars: View {
                 let w = geo.size.width
                 let spans = Self.drawn(Self.spans(cycles, now: context.date), chartWidth: w)
                 ZStack(alignment: .bottomLeading) {
-                    // Faint 100% line and baseline give the bars a scale; ticks mark midnight.
-                    VStack(spacing: 0) {
-                        Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
-                        Spacer(minLength: 0)
-                        Rectangle().fill(Theme.track).frame(height: 1)
-                    }
-                    ForEach(Self.midnights(now: context.date), id: \.self) { x in
-                        Rectangle().fill(Theme.track.opacity(0.6))
-                            .frame(width: 1, height: geo.size.height)
-                            .offset(x: w * x)
-                    }
+                    DayAxis.Grid(now: context.date)
                     ForEach(spans, id: \.record.resetsAt) { span in
                         let isHovered = hovered.wrappedValue == span.record
                         RoundedRectangle(cornerRadius: 1.5)
@@ -262,19 +296,6 @@ struct WindowBars: View {
                 }
             }
         }
-    }
-
-    /// Midnights in the last 14 days, as fractions of the chart width.
-    static func midnights(now: Date, days: Double = days) -> [Double] {
-        let length = days * 86400
-        let origin = now.addingTimeInterval(-length)
-        var out: [Double] = []
-        var day = Calendar.current.startOfDay(for: now)
-        while day > origin {
-            out.append(day.timeIntervalSince(origin) / length)
-            day = Calendar.current.date(byAdding: .day, value: -1, to: day) ?? origin
-        }
-        return out.reversed()
     }
 
     private static let day: DateFormatter = {
@@ -386,46 +407,49 @@ struct DayColumn: View {
     }
 }
 
-/// One bar per day, newest on the right, sized like the quota bars. The faded bar is the day's total; the solid part
-/// inside it is cache reads, so a 99% cache hit fills almost the whole bar.
+/// One bar per day on the shared 14-day axis, each filling its day between the midnight lines, so a day sits right
+/// under the same day in Quota use. The faded bar is the day's total; the solid part inside it is cache reads, so a
+/// 99% cache hit fills almost the whole bar.
 struct DayBars: View {
     let series: [(day: Date, tally: TokenTally)]
     let color: Color
     var hovered: Binding<Int?> = .constant(nil)
     static let spacing: CGFloat = 2
 
-    /// The day under a point: bars are right-aligned, `barWidth` wide with `spacing` between them.
-    static func index(at x: CGFloat, chartWidth: CGFloat, count: Int, barWidth: CGFloat, spacing: CGFloat = spacing) -> Int? {
-        guard count > 0, x <= chartWidth else { return nil }
-        let left = chartWidth - (CGFloat(count) * barWidth + CGFloat(count - 1) * spacing)
-        let i = Int(((x - left) / (barWidth + spacing)).rounded(.down))
-        return (0..<count).contains(i) ? i : nil
+    /// Each day's slot, as fractions of the chart width, from its midnight to the next.
+    static func slots(_ days: [Date]) -> [(from: Double, to: Double)] {
+        guard let today = days.last else { return [] }
+        return days.map { d in
+            let next = Calendar.current.date(byAdding: .day, value: 1, to: d)!
+            return (max(0, DayAxis.position(d, now: today)), min(1, DayAxis.position(next, now: today)))
+        }
+    }
+
+    /// The day under a point, given as a fraction of the chart width.
+    static func index(at x: Double, in slots: [(from: Double, to: Double)]) -> Int? {
+        slots.firstIndex { x >= $0.from && x < $0.to }
     }
 
     var body: some View {
         GeometryReader { geo in
-            let spacing = Self.spacing
-            let width = WindowBars.barWidth(geo.size.width, spacing: spacing)
+            let w = geo.size.width
+            let slots = Self.slots(series.map(\.day))
             let top = max(1, series.map(\.tally.total).max() ?? 1)
             let scale = geo.size.height / CGFloat(top)
-            ZStack(alignment: .bottomTrailing) {
-                VStack(spacing: 0) {
-                    Rectangle().fill(Theme.track.opacity(0.6)).frame(height: 1)
-                    Spacer(minLength: 0)
-                    Rectangle().fill(Theme.track).frame(height: 1)
-                }
-                HStack(alignment: .bottom, spacing: spacing) {
-                    ForEach(Array(series.enumerated()), id: \.offset) { i, d in
-                        bar(d.tally, width: width, scale: scale)
+            ZStack(alignment: .bottomLeading) {
+                DayAxis.Grid(now: series.last?.day ?? Date())
+                ForEach(Array(series.enumerated()), id: \.offset) { i, d in
+                    if slots.indices.contains(i), slots[i].to > slots[i].from {
+                        bar(d.tally, width: max(1, w * (slots[i].to - slots[i].from) - Self.spacing), scale: scale)
                             .opacity(hovered.wrappedValue == nil || hovered.wrappedValue == i ? 1 : 0.45)
+                            .offset(x: w * slots[i].from + Self.spacing / 2)
                     }
                 }
             }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let p):
-                    hovered.wrappedValue = Self.index(at: p.x, chartWidth: geo.size.width, count: series.count, barWidth: width)
+                case .active(let p): hovered.wrappedValue = Self.index(at: p.x / max(1, w), in: slots)
                 case .ended: hovered.wrappedValue = nil
                 }
             }
