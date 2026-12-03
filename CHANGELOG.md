@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-03
+
 ### Fixed
 - A long Codex turn no longer disappears from the list while it runs. The Codex desktop app logs every step at length, so the turn's start fell out of the part of the log Tidewatch reads; Tidewatch now finds it further back.
 
@@ -200,7 +202,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.17.1...HEAD
+[Unreleased]: ../../compare/v0.17.2...HEAD
+[0.17.2]: ../../compare/v0.17.1...v0.17.2
 [0.17.1]: ../../compare/v0.17.0...v0.17.1
 [0.17.0]: ../../compare/v0.16.0...v0.17.0
 [0.16.0]: ../../compare/v0.15.0...v0.16.0
