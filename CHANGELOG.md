@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- A long Codex turn no longer disappears from the list while it runs. The Codex desktop app logs every step at length, so the turn's start fell out of the part of the log Tidewatch reads; Tidewatch now finds it further back.
+
 ## [0.17.1] - 2026-12-01
 
 ### Changed

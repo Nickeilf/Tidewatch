@@ -375,7 +375,10 @@ enum CodexThreads {
         return names
     }
 
-    private static func parse(_ path: String, modified: Date, names: [String: String]) -> AgentThread? {
+    /// How much of the end of a rollout is read on each change.
+    static let tailBytes = 512 * 1024
+
+    static func parse(_ path: String, modified: Date, names: [String: String]) -> AgentThread? {
         guard let head = FileTail.firstLine(path).flatMap(FileTail.json),
               let meta = head["payload"] as? [String: Any],
               let id = (meta["id"] ?? meta["session_id"]) as? String else { return nil }
@@ -388,7 +391,17 @@ enum CodexThreads {
         var pendingCalls: [(id: String, payload: [String: Any])] = []
         var approvalPolicy = "", reviewer = "user"
         var narrative: String?, action: String?, lastMessage = "", firstUser = ""
-        for line in FileTail.lines(path, bytes: 512 * 1024) {
+        // Codex marks a turn's start and end once each, and the desktop app logs every step at length, so a
+        // long turn pushes its start out of the tail. Then find the last markers and settings before it.
+        var lines = FileTail.lines(path, bytes: tailBytes)
+        let markers = ["task_started", "task_complete", "turn_aborted"]
+        if !lines.contains(where: { l in markers.contains { l.contains("\"type\":\"\($0)\"") } }),
+           let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.uint64Value,
+           size > UInt64(tailBytes) {
+            lines = FileTail.lastLines(path, types: markers + ["turn_context", "thread_settings_applied"],
+                                       before: size - UInt64(tailBytes)) + lines
+        }
+        for line in lines {
             guard let o = FileTail.json(line), let p = o["payload"] as? [String: Any] else { continue }
             let ts = Fmt.parseISO(o["timestamp"] as? String) ?? modified
             let kind = p["type"] as? String ?? ""

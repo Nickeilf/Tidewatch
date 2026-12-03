@@ -363,6 +363,44 @@ final class HistoryTests: IsolatedTestCase {
     }
 }
 
+final class CodexLongTurnTests: IsolatedTestCase {
+    /// A rollout whose turn markers sit before the last 512 KB, as the Codex desktop app writes them.
+    private func rollout(finished: Bool) throws -> String {
+        func line(_ o: [String: Any]) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: o), as: UTF8.self)
+        }
+        let ts = "2026-12-03T23:39:36.000Z"
+        var lines = [
+            try line(["timestamp": ts, "type": "session_meta", "payload": ["id": "long-turn", "cwd": "/tmp/project"]]),
+            try line(["timestamp": ts, "type": "turn_context", "payload": ["approval_policy": "on-request"]]),
+            try line(["timestamp": ts, "type": "event_msg", "payload": ["type": "task_started"]]),
+        ]
+        if finished {
+            lines.append(try line(["timestamp": ts, "type": "event_msg", "payload": ["type": "task_complete", "last_agent_message": "Done."]]))
+        }
+        // Tool output that quotes a turn marker must not count as one: inside a JSON string it is escaped.
+        let quoted = #"{"type":"task_complete"} "# + String(repeating: "x", count: 4000)
+        let step = try line(["timestamp": ts, "type": "event_msg",
+                             "payload": ["type": "item_completed", "item": ["type": "ToolCall", "output": quoted]]])
+        lines += Array(repeating: step, count: (CodexThreads.tailBytes / step.utf8.count) * 2)
+        let path = try fixture("rollout-long-turn.jsonl", contents: lines.joined(separator: "\n") + "\n")
+        let size = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber).intValue
+        XCTAssertGreaterThan(size, CodexThreads.tailBytes * 2 - 10_000, "the markers must lie outside the tail")
+        return path
+    }
+
+    func testARunningTurnLongerThanTheTailStillShows() throws {
+        let t = try XCTUnwrap(CodexThreads.parse(try rollout(finished: false), modified: Date(), names: [:]))
+        XCTAssertEqual(t.status, .running)
+        XCTAssertEqual(t.since, Fmt.parseISO("2026-12-03T23:39:36.000Z"))
+    }
+
+    func testAFinishedTurnLongerThanTheTailIsDone() throws {
+        let t = try XCTUnwrap(CodexThreads.parse(try rollout(finished: true), modified: Date(), names: [:]))
+        XCTAssertEqual(t.status, .done)
+    }
+}
+
 final class LocalizationTests: IsolatedTestCase {
     /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
     func testChineseTableKeepsPlaceholders() throws {

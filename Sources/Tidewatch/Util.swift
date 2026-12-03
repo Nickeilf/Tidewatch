@@ -168,6 +168,34 @@ enum FileTail {
         return parts.map(String.init)
     }
 
+    /// For each type, the last line in the first `before` bytes of a JSONL file whose top-level
+    /// `payload.type` (or `type`) is that type, oldest first. It searches the raw bytes and parses only
+    /// the lines that match, so it stays cheap on files of many megabytes. Text quoted inside other
+    /// lines is escaped (`\"type\"`), so it is not mistaken for a match; any match is still checked.
+    static func lastLines(_ path: String, types: [String], before: UInt64) -> [String] {
+        guard before > 0, let h = FileHandle(forReadingAtPath: path) else { return [] }
+        defer { try? h.close() }
+        guard let data = try? h.read(upToCount: Int(before)), !data.isEmpty else { return [] }
+        let newline = Data("\n".utf8)
+        var found: [(offset: Int, line: String)] = []
+        for type in types {
+            let needle = Data("\"type\":\"\(type)\"".utf8)
+            var end = data.endIndex
+            while let hit = data.range(of: needle, options: .backwards, in: data.startIndex..<end) {
+                let start = data.range(of: newline, options: .backwards, in: data.startIndex..<hit.lowerBound)?.upperBound ?? data.startIndex
+                guard let stop = data.range(of: newline, in: hit.upperBound..<data.endIndex)?.lowerBound else {
+                    end = start; continue   // a partial last line
+                }
+                let line = String(decoding: data[start..<stop], as: UTF8.self)
+                if let o = json(line), ((o["payload"] as? [String: Any])?["type"] as? String ?? o["type"] as? String) == type {
+                    found.append((start, line)); break
+                }
+                end = hit.lowerBound
+            }
+        }
+        return found.sorted { $0.offset < $1.offset }.map(\.line)
+    }
+
     static func firstLine(_ path: String, maxBytes: Int = 64 * 1024) -> String? {
         guard let h = FileHandle(forReadingAtPath: path) else { return nil }
         defer { try? h.close() }
