@@ -270,22 +270,30 @@ final class HistoryTests: IsolatedTestCase {
         for (k, m) in midnights.enumerated() { XCTAssertEqual(m, Double(k + 1) / 14, accuracy: 1e-9) }
     }
 
-    func testTokenDaysLineUpWithQuotaDays() {
-        let days = (0..<14).reversed().map { Calendar.current.date(byAdding: .day, value: -$0, to: Calendar.current.startOfDay(for: axisNow))! }
-        let slots = DayBars.slots(days)
-        XCTAssertEqual(slots.count, 14)
-        let midnights = DayAxis.midnights(now: axisNow)
-        for (i, slot) in slots.enumerated() {
-            XCTAssertEqual(slot.from, i == 0 ? 0 : midnights[i - 1], accuracy: 1e-9)
-            XCTAssertEqual(slot.to, i == 13 ? 1 : midnights[i], accuracy: 1e-9)
-            // A 5-hour window that started on this day sits inside this day's token bar.
-            let noon = WindowBars.spans([rec(startHoursAgo: Double(13 - i) * 24)], now: axisNow)
-            XCTAssertTrue(noon.first.map { $0.from >= slot.from && $0.from < slot.to } ?? false, "day \(i)")
+    private func tokens(_ startHoursAgo: Double, _ n: Int = 1000, cached: Int = 0) -> TokenWindow {
+        TokenWindow(start: axisNow.addingTimeInterval(-startHoursAgo * 3600), tally: TokenTally(input: n, cacheRead: cached))
+    }
+
+    func testTokenBarsSitWhereQuotaBarsDo() {
+        let chart: CGFloat = 190
+        let windows = [tokens(100), tokens(40), tokens(28)]
+        let quota = WindowBars.drawn(WindowBars.spans([rec(startHoursAgo: 100), rec(startHoursAgo: 40), rec(startHoursAgo: 28)],
+                                                      now: axisNow), chartWidth: chart)
+        let placed = TokenBars.placed(windows, now: axisNow, chartWidth: chart)
+        XCTAssertEqual(placed.map(\.from), quota.map(\.from), "same start, same place, same width")
+        XCTAssertEqual(placed.map(\.to), quota.map(\.to))
+        XCTAssertEqual(TokenBars.window(at: x(hoursAgo: 40) + 0.001, in: placed), windows[1])
+        XCTAssertNil(TokenBars.window(at: x(hoursAgo: 60), in: placed), "idle time has no bar")
+        // Windows that ended before the axis are left out.
+        XCTAssertTrue(TokenBars.placed([tokens(400)], now: axisNow, chartWidth: chart).isEmpty)
+    }
+
+    func testBackToBackTokenBarsKeepAGap() {
+        let chart: CGFloat = 190
+        let placed = TokenBars.placed([tokens(15), tokens(10), tokens(5)], now: axisNow, chartWidth: chart)
+        for (a, b) in zip(placed, placed.dropFirst()) {
+            XCTAssertGreaterThanOrEqual((b.from - a.to) * Double(chart), Double(DayAxis.spacing) - 1e-9)
         }
-        XCTAssertEqual(DayBars.index(at: 0.5 / 14, in: slots), 0)
-        XCTAssertEqual(DayBars.index(at: 13.5 / 14, in: slots), 13)
-        XCTAssertNil(DayBars.index(at: 1, in: slots))
-        XCTAssertTrue(DayBars.slots([]).isEmpty)
     }
 
     func testQuotaBarsKeepTheirWidthInsideTheChart() {
@@ -306,7 +314,7 @@ final class HistoryTests: IsolatedTestCase {
         let drawn = WindowBars.drawn(WindowBars.spans(cycles, now: axisNow), chartWidth: chart)
         XCTAssertEqual(drawn.map(\.record), cycles)
         for (a, b) in zip(drawn, drawn.dropFirst()) {
-            XCTAssertGreaterThanOrEqual((b.from - a.to) * Double(chart), Double(DayBars.spacing) - 1e-9)
+            XCTAssertGreaterThanOrEqual((b.from - a.to) * Double(chart), Double(DayAxis.spacing) - 1e-9)
         }
         XCTAssertEqual(drawn[3].from, x(hoursAgo: 28), accuracy: 1e-9, "the newest bar stays where its window started")
     }
@@ -342,13 +350,14 @@ final class HistoryTests: IsolatedTestCase {
         XCTAssertEqual(height(long), height(nil))
     }
 
-    func testTokenHoverTextShowsDayTotalAndCacheHit() {
-        let t = TokenTally(input: 100, cacheWrite: 0, cacheRead: 800, output: 100)
-        let text = DayBars.describe(Date(), t)
-        XCTAssertTrue(text.contains("cache hit 89%"), text)
+    func testTokenHoverTextShowsWindowTotalAndCacheHit() {
+        let w = TokenWindow(start: Date(), tally: TokenTally(input: 100, cacheWrite: 0, cacheRead: 800, output: 100))
+        let text = TokenBars.describe(w)
+        XCTAssertTrue(text.contains("1.0K"), text)
+        XCTAssertTrue(text.contains("89% cached"), text)
     }
 
-    /// The hover line must fit the chart column unshrunk, or its end (the cache hit) is cut off.
+    /// The hover line must fit the chart column unshrunk, or its end (the cache share) is cut off.
     @MainActor
     func testHoverTextsFitTheChartColumn() {
         func width(_ text: String) -> CGFloat {
@@ -356,7 +365,8 @@ final class HistoryTests: IsolatedTestCase {
         }
         let september = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 30))!
         let big = TokenTally(input: 1, cacheWrite: 0, cacheRead: 999_000_000, output: 0)
-        XCTAssertLessThanOrEqual(width(DayBars.describe(september, big)), 190, DayBars.describe(september, big))
+        let window = TokenWindow(start: september.addingTimeInterval(23 * 3600 + 59 * 60), tally: big)
+        XCTAssertLessThanOrEqual(width(TokenBars.describe(window)), 190, TokenBars.describe(window))
         let c = WindowRecord(agent: "codex", group: "codex", groupLabel: "", window: "5h",
                              resetsAt: Date().addingTimeInterval(3600), length: 5 * 3600, peakUsed: 1, lastSeen: Date())
         XCTAssertLessThanOrEqual(width(WindowBars.describe(c)), 190, WindowBars.describe(c))
@@ -398,6 +408,25 @@ final class CodexLongTurnTests: IsolatedTestCase {
     func testAFinishedTurnLongerThanTheTailIsDone() throws {
         let t = try XCTUnwrap(CodexThreads.parse(try rollout(finished: true), modified: Date(), names: [:]))
         XCTAssertEqual(t.status, .done)
+    }
+}
+
+final class TokenWindowTests: IsolatedTestCase {
+    func testCallsGroupIntoFiveHourWindows() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        func at(_ h: Double) -> Date { t0.addingTimeInterval(h * 3600) }
+        let minutes: [Date: TokenTally] = [at(0): TokenTally(output: 1), at(2): TokenTally(output: 2), at(4.9): TokenTally(output: 4),
+                                           at(5): TokenTally(output: 8), at(12): TokenTally(output: 16)]
+        let w = TokenUsage.windows(minutes)
+        XCTAssertEqual(w.map(\.start), [at(0), at(5), at(12)], "a window opens with the first call after the last one closed")
+        XCTAssertEqual(w.map(\.tally.total), [7, 8, 16])
+    }
+
+    func testScannerKeepsMinutesForWindows() throws {
+        let line = #"{"timestamp":"2026-12-03T10:15:42.000Z","message":{"id":"m1","usage":{"input_tokens":5,"output_tokens":7}}}"#
+        let path = try fixture("session.jsonl", contents: line + "\n")
+        let state = TokenScanner().update(path, cutoff: .distantPast, parse: TokenLines.claude)
+        XCTAssertEqual(state.minutes, [Fmt.parseISO("2026-12-03T10:15:00.000Z")!: TokenTally(input: 5, output: 7)])
     }
 }
 

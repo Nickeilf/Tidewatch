@@ -148,6 +148,19 @@ enum SampleData {
                 days[day] = TokenTally(input: Int(rest * 0.5), cacheWrite: Int(rest * 0.3), cacheRead: Int(read), output: Int(rest * 0.2))
             }
             usage.days[agent] = days
+            // Split each day into one to three windows, at fixed times of day, that end before now.
+            usage.windows[agent] = days.keys.sorted().flatMap { day -> [TokenWindow] in
+                let starts = [9.0, 14.5, 20.0].prefix(1 + Calendar.current.component(.day, from: day) % 3)
+                let weights = [0.5, 0.3, 0.2].prefix(starts.count)
+                let sum = weights.reduce(0, +)
+                return zip(starts, weights).compactMap { h, w in
+                    let start = day.addingTimeInterval(h * 3600)
+                    guard start < now else { return nil }
+                    let t = days[day]!, f = w / sum
+                    return TokenWindow(start: start, tally: TokenTally(input: Int(Double(t.input) * f), cacheWrite: Int(Double(t.cacheWrite) * f),
+                                                                     cacheRead: Int(Double(t.cacheRead) * f), output: Int(Double(t.output) * f)))
+                }
+            }
         }
         return usage
     }

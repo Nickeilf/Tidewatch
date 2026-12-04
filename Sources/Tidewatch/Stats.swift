@@ -195,6 +195,22 @@ enum DayAxis {
         return (1..<days).map { position(Calendar.current.date(byAdding: .day, value: $0, to: from)!, now: now) }
     }
 
+    /// The gap kept between neighbouring bars, in points.
+    static let spacing: CGFloat = 2
+
+    /// Where thin bars of `width` go so that none touches the next: each starts at its own position (fractions of
+    /// the chart, in any order), and a bar that would come within `gap` of a newer one moves left. The newest bar
+    /// stays put, but never past the right edge. Returns the positions in the order given.
+    static func pack(_ froms: [Double], width: Double, gap: Double) -> [Double] {
+        var out = froms
+        var limit = 1.0
+        for (n, i) in froms.indices.sorted(by: { froms[$0] < froms[$1] }).reversed().enumerated() {
+            out[i] = min(froms[i], limit - width - (n == 0 ? 0 : gap))
+            limit = out[i]
+        }
+        return out
+    }
+
     /// How far back the charts reach, in days, for the numbers under them.
     static func span(now: Date = Date()) -> Double { now.timeIntervalSince(bounds(now: now).from) / 86400 }
 
@@ -250,19 +266,12 @@ struct WindowBars: View {
 
     /// The bars as drawn: each starts where its window started and is `barWidth` wide, kept inside the chart.
     /// Back-to-back windows would touch, so a bar that would come within `spacing` of the next one moves left,
-    /// leaving the same gap as between token bars.
-    static func drawn(_ spans: [Span], chartWidth: CGFloat, spacing: CGFloat = DayBars.spacing) -> [Span] {
+    /// leaving a small gap.
+    static func drawn(_ spans: [Span], chartWidth: CGFloat, spacing: CGFloat = DayAxis.spacing) -> [Span] {
         guard chartWidth > 0 else { return [] }
         let width = Double(barWidth(chartWidth, spacing: spacing) / chartWidth)
-        let gap = Double(spacing / chartWidth)
-        var limit = 1.0   // where the next (newer) bar starts
-        var out: [Span] = []
-        for s in spans.sorted(by: { $0.from < $1.from }).reversed() {
-            let from = min(s.from, limit - width - (out.isEmpty ? 0 : gap))
-            out.append(Span(record: s.record, from: from, to: from + width))
-            limit = from
-        }
-        return out.reversed()
+        let froms = DayAxis.pack(spans.map(\.from), width: width, gap: Double(spacing / chartWidth))
+        return zip(spans, froms).map { Span(record: $0.record, from: $1, to: $1 + width) }
     }
 
     /// The window under a point on the chart; the newest one wins where bars overlap.
@@ -299,21 +308,24 @@ struct WindowBars: View {
     }
 
     private static let day: DateFormatter = {
-        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMd"); return f
+        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("Md"); return f
     }()
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("HHmm"); return f
     }()
 
-    /// "Nov 30 08:59–13:59 · 92%". The end is only a time: a window lasts 5 hours.
+    /// "11/30 08:59": a short day and time, without the "at" some locales put between them.
+    static func startText(_ date: Date) -> String { "\(day.string(from: date)) \(time.string(from: date))" }
+
+    /// "11/30 08:59–13:59 · 92%". The end is only a time: a window lasts 5 hours.
     static func describe(_ c: WindowRecord) -> String {
         let used = Int((c.peakUsed * 100).rounded())
-        let range = "\(day.string(from: c.start)) \(time.string(from: c.start))–\(time.string(from: c.resetsAt))"
+        let range = "\(startText(c.start))–\(time.string(from: c.resetsAt))"
         return c.isCurrent ? L.f("%1$@ · %2$d%% so far", range, used) : "\(range) · \(used)%"
     }
 }
 
-/// Tokens used per day over the last two weeks, from each agent's local logs.
+/// Tokens used per 5-hour window over the last two weeks, from each agent's local logs.
 struct TokenStatsView: View {
     @EnvironmentObject var store: Store
     let picker: AnyView
@@ -323,7 +335,7 @@ struct TokenStatsView: View {
         VStack(spacing: 8) {
             LazyVGrid(columns: columns, alignment: .leading) {
                 picker
-                Text(L.t("Tokens per day · last 14 days"))
+                Text(L.t("Tokens per 5 hours · last 14 days"))
                 Text(L.t("Last 7 days"))
             }
             .font(.system(size: 11))
@@ -342,7 +354,6 @@ struct TokenStatsView: View {
 
     /// Same shape as the quota rows (28 pt bars plus a caption line), so switching views never resizes the popover.
     private func row(_ agent: AgentKind) -> some View {
-        let series = store.tokens.series(agent, count: 14)
         let week = store.tokens.week(agent)
         let previous = store.tokens.week(agent, weeksBack: 1)
         return LazyVGrid(columns: columns, alignment: .leading) {
@@ -351,7 +362,7 @@ struct TokenStatsView: View {
                 Text(agent.name).font(.system(size: 12, weight: .bold))
             }
 
-            DayColumn(series: series, color: agent.color, caption: Self.caption(week))
+            TokenColumn(windows: store.tokens.windows[agent] ?? [], color: agent.color, caption: Self.caption(week))
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -389,96 +400,92 @@ struct TokenStatsView: View {
     }
 }
 
-/// The token chart and its caption. Hovering a day shows its tokens and cache hit in the caption line.
-struct DayColumn: View {
-    let series: [(day: Date, tally: TokenTally)]
+/// The token chart and its caption. Hovering a bar shows that window's tokens and cache hit in the caption line.
+struct TokenColumn: View {
+    let windows: [TokenWindow]
     let color: Color
     let caption: String
-    @State private var hovered: Int?
+    @State private var hovered: TokenWindow?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            DayBars(series: series, color: color, hovered: $hovered)
+            TokenBars(windows: windows, color: color, hovered: $hovered)
                 .frame(height: 28)
-            ChartCaption(summary: caption, hovered: hovered.flatMap { i in
-                series.indices.contains(i) ? DayBars.describe(series[i].day, series[i].tally) : nil
-            })
+            ChartCaption(summary: caption, hovered: hovered.map(TokenBars.describe))
         }
     }
 }
 
-/// One bar per day on the shared 14-day axis, each filling its day between the midnight lines, so a day sits right
-/// under the same day in Quota use. The faded bar is the day's total; the solid part inside it is cache reads, so a
-/// 99% cache hit fills almost the whole bar.
-struct DayBars: View {
-    let series: [(day: Date, tally: TokenTally)]
+/// Tokens per 5-hour window on the shared 14-day axis, drawn like the quota bars: each sits where its window
+/// started, as thin as a quota bar. The faded bar is the window's total; the solid part inside it is cache
+/// reads, so a 99% cache hit fills almost the whole bar.
+struct TokenBars: View {
+    let windows: [TokenWindow]
     let color: Color
-    var hovered: Binding<Int?> = .constant(nil)
-    static let spacing: CGFloat = 2
+    var hovered: Binding<TokenWindow?> = .constant(nil)
 
-    /// Each day's slot, as fractions of the chart width, from its midnight to the next.
-    static func slots(_ days: [Date]) -> [(from: Double, to: Double)] {
-        guard let today = days.last else { return [] }
-        return days.map { d in
-            let next = Calendar.current.date(byAdding: .day, value: 1, to: d)!
-            return (max(0, DayAxis.position(d, now: today)), min(1, DayAxis.position(next, now: today)))
-        }
+    struct Placed: Equatable {
+        var window: TokenWindow
+        var from: Double
+        var to: Double
     }
 
-    /// The day under a point, given as a fraction of the chart width.
-    static func index(at x: Double, in slots: [(from: Double, to: Double)]) -> Int? {
-        slots.firstIndex { x >= $0.from && x < $0.to }
+    /// The windows on the chart, as fractions of its width, with a gap between neighbours.
+    static func placed(_ windows: [TokenWindow], now: Date, chartWidth: CGFloat) -> [Placed] {
+        guard chartWidth > 0 else { return [] }
+        let shown = windows.filter { DayAxis.position($0.end, now: now) > 0 && DayAxis.position($0.start, now: now) < 1 }
+        let width = Double(WindowBars.barWidth(chartWidth) / chartWidth)
+        let froms = DayAxis.pack(shown.map { max(0, DayAxis.position($0.start, now: now)) },
+                                 width: width, gap: Double(DayAxis.spacing / chartWidth))
+        return zip(shown, froms).map { Placed(window: $0, from: $1, to: $1 + width) }
+    }
+
+    /// The window under a point on the chart.
+    static func window(at x: Double, in placed: [Placed]) -> TokenWindow? {
+        placed.last { x >= $0.from && x <= $0.to }?.window
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let slots = Self.slots(series.map(\.day))
-            let top = max(1, series.map(\.tally.total).max() ?? 1)
-            let scale = geo.size.height / CGFloat(top)
-            ZStack(alignment: .bottomLeading) {
-                DayAxis.Grid(now: series.last?.day ?? Date())
-                ForEach(Array(series.enumerated()), id: \.offset) { i, d in
-                    if slots.indices.contains(i), slots[i].to > slots[i].from {
-                        bar(d.tally, width: max(1, w * (slots[i].to - slots[i].from) - Self.spacing), scale: scale)
-                            .opacity(hovered.wrappedValue == nil || hovered.wrappedValue == i ? 1 : 0.45)
-                            .offset(x: w * slots[i].from + Self.spacing / 2)
+        TimelineView(.everyMinute) { context in
+            GeometryReader { geo in
+                let w = geo.size.width
+                let placed = Self.placed(windows, now: context.date, chartWidth: w)
+                let top = max(1, placed.map(\.window.tally.total).max() ?? 1)
+                let scale = geo.size.height / CGFloat(top)
+                ZStack(alignment: .bottomLeading) {
+                    DayAxis.Grid(now: context.date)
+                    ForEach(placed, id: \.window.start) { p in
+                        bar(p.window.tally, width: w * (p.to - p.from), scale: scale)
+                            .opacity(hovered.wrappedValue == nil || hovered.wrappedValue == p.window ? 1 : 0.45)
+                            .offset(x: w * p.from)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let pt): hovered.wrappedValue = Self.window(at: pt.x / max(1, w), in: placed)
+                    case .ended: hovered.wrappedValue = nil
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let p): hovered.wrappedValue = Self.index(at: p.x / max(1, w), in: slots)
-                case .ended: hovered.wrappedValue = nil
-                }
-            }
         }
     }
 
-    @ViewBuilder
     private func bar(_ t: TokenTally, width: CGFloat, scale: CGFloat) -> some View {
-        if t.total == 0 {
-            RoundedRectangle(cornerRadius: 1.5).fill(Theme.track).frame(width: width, height: 2)
-        } else {
-            let total = max(2, CGFloat(t.total) * scale)
-            let cached = min(total, CGFloat(t.cacheRead) * scale)
-            ZStack(alignment: .bottom) {
-                color.opacity(0.35)
-                color.frame(height: cached)
-            }
-            .frame(width: width, height: total)
-            .clipShape(RoundedRectangle(cornerRadius: 1.5))
+        let total = max(2, CGFloat(t.total) * scale)
+        let cached = min(total, CGFloat(t.cacheRead) * scale)
+        return ZStack(alignment: .bottom) {
+            color.opacity(0.35)
+            color.frame(height: cached)
         }
+        .frame(width: width, height: total)
+        .clipShape(RoundedRectangle(cornerRadius: 1.5))
     }
 
-    private static let formatter: DateFormatter = {
-        let f = DateFormatter(); f.locale = L.locale; f.setLocalizedDateFormatFromTemplate("MMMd"); return f
-    }()
-
-    /// "Nov 30 · 39.2M · cache hit 92%": short enough to fit the column without being cut.
-    static func describe(_ day: Date, _ t: TokenTally) -> String {
-        let hit = t.cacheHitRate.map { L.f(" · cache hit %d%%", Int(($0 * 100).rounded())) } ?? ""
-        return "\(formatter.string(from: day)) · \(Fmt.tokens(t.total))" + hit
+    /// "11/30 08:59 · 39.2M · 92% cached": when the window started (as the quota hover says it), its
+    /// tokens and cache hit.
+    static func describe(_ w: TokenWindow) -> String {
+        let hit = w.tally.cacheHitRate.map { L.f(" · %d%% cached", Int(($0 * 100).rounded())) } ?? ""
+        return "\(WindowBars.startText(w.start)) · \(Fmt.tokens(w.tally.total))" + hit
     }
 }

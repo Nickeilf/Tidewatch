@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Stats → Tokens shows one thin bar per 5-hour window instead of one per day, drawn like the Quota use bars on the same axis. A window opens with the first call after the last one closed. Hover a bar to see when it started, its tokens and the share served from cache.
+- Both Stats hovers write the day as a short date (11/30) so the whole line fits.
+
 ## [0.17.2] - 2026-12-03
 
 ### Fixed

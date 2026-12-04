@@ -177,13 +177,13 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/stats-light.png"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></picture></p>
 
-*Token*：每个 Agent 最近 14 天每天用了多少 token，统计自它在这台 Mac 上的日志。
-- 每根柱子占满当天两条零点竖线之间的位置，正对额度用量图里的同一天。浅色柱子是当天的总量，里面的实色部分是缓存读取。实色越接近顶部，说明缓存用得越好。
-- 柱子下面：缓存命中率（缓存读取 ÷ 全部提示 token）和最近 7 天的日均用量。鼠标悬停在柱子上，这里会改为显示当天的总量和缓存命中率。
+*Token*：每个 Agent 最近 14 天里每个 5 小时窗口用了多少 token，统计自它在这台 Mac 上的日志。上一个窗口结束后的第一次调用开启一个新窗口，和额度窗口的规则一样。
+- 柱子的画法和额度用量图一样：同一条时间轴、同样的宽度，放在窗口开始的位置。浅色柱子是这个窗口的总量，里面的实色部分是缓存读取。实色越接近顶部，说明缓存用得越好。
+- 柱子下面：缓存命中率（缓存读取 ÷ 全部提示 token）和最近 7 天的日均用量。鼠标悬停在柱子上，这里会改为显示这个窗口的开始时间、总量和缓存命中率。
 - 右边：最近 7 天的总量，以及和再往前 7 天相比的变化。
 - 在别的电脑或网页上用的不会算进来。
 
-<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每天的 token 柱子和 7 天总量" width="560"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/tokens-light.png"><img src="docs/images/zh/tokens.png" alt="统计页的 Token 视图：每个 Agent 最近 14 天每个 5 小时窗口的 token 柱子和 7 天总量" width="560"></picture></p>
 
 **⚙️ 菜单**：立即刷新、分别开关两种通知、选择外观（跟随系统、浅色、深色）、退出。线程每 5 秒刷新，额度每 2 分钟，token 数每 5 分钟。
 

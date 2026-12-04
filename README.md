@@ -177,13 +177,13 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
-*Tokens* shows how many tokens each agent used per day over the last 14 days, counted from its own logs on this Mac.
-- Each bar fills its day between the midnight lines, under the same day in Quota use. The faded bar is that day's total, and the solid part inside it is cache reads. The closer the solid part is to the top, the better the cache is working.
-- Below the bars: the cache hit rate (cache reads ÷ all prompt tokens) and the daily average over the last 7 days. Hover a bar to see that day's total and cache hit there instead.
+*Tokens* shows how many tokens each agent used in each 5-hour window over the last 14 days, counted from its own logs on this Mac. A window opens with the first call after the last one closed, the way a quota window does.
+- The bars are drawn like the Quota use bars: same axis, same width, each where its window started. The faded bar is that window's total, and the solid part inside it is cache reads. The closer the solid part is to the top, the better the cache is working.
+- Below the bars: the cache hit rate (cache reads ÷ all prompt tokens) and the daily average over the last 7 days. Hover a bar to see when that window started, its total and the share served from cache there instead.
 - On the right: the total for the last 7 days and the change from the 7 before.
 - Use on other machines or on the web isn't counted.
 
-<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/tokens-light.png"><img src="docs/images/tokens.png" alt="Stats tab, Tokens view: daily token bars for the last 14 days and the 7-day total per agent" width="560"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/tokens-light.png"><img src="docs/images/tokens.png" alt="Stats tab, Tokens view: token bars for each 5-hour window over the last 14 days and the 7-day total per agent" width="560"></picture></p>
 
 **⚙️ menu.** Refresh, toggle each notification type, choose the appearance (match system, light or dark), or quit. Threads refresh every 5 s, quotas every 2 min and token counts every 5 min.
 

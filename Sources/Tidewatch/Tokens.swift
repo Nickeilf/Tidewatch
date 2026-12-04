@@ -29,9 +29,32 @@ struct TokenTally: Equatable {
     static func += (a: inout TokenTally, b: TokenTally) { a = a + b }
 }
 
-/// Daily totals for every agent. Days are local midnights.
+/// Tokens used in one 5-hour window. A window opens with the first call after the last one closed and lasts
+/// 5 hours, the way a quota window does, so idle time between them is a gap.
+struct TokenWindow: Equatable {
+    var start: Date
+    var tally: TokenTally
+    var end: Date { start.addingTimeInterval(TokenUsage.windowLength) }
+}
+
+/// Daily totals and 5-hour windows for every agent. Days are local midnights.
 struct TokenUsage: Equatable {
     var days: [AgentKind: [Date: TokenTally]] = [:]
+    var windows: [AgentKind: [TokenWindow]] = [:]
+    static let windowLength: TimeInterval = 5 * 3600
+
+    /// Groups per-minute totals into 5-hour windows, oldest first.
+    static func windows(_ minutes: [Date: TokenTally]) -> [TokenWindow] {
+        var out: [TokenWindow] = []
+        for minute in minutes.keys.sorted() {
+            if let last = out.last, minute < last.end {
+                out[out.count - 1].tally += minutes[minute]!
+            } else {
+                out.append(TokenWindow(start: minute, tally: minutes[minute]!))
+            }
+        }
+        return out
+    }
 
     /// The last `count` days ending today, oldest first, with zero for days without use.
     func series(_ agent: AgentKind, count: Int, now: Date = Date()) -> [(day: Date, tally: TokenTally)] {
@@ -99,6 +122,8 @@ final class TokenScanner {
     struct FileState {
         var offset: UInt64 = 0
         var days: [Date: TokenTally] = [:]
+        /// Totals per minute, which `TokenUsage.windows` groups into 5-hour windows.
+        var minutes: [Date: TokenTally] = [:]
         var seenIDs = Set<String>()
         var lastRunningTotal: Int?
     }
@@ -120,13 +145,15 @@ final class TokenScanner {
                                       named: "transcript.jsonl"), TokenLines.antigravity),
         ]
         for (agent, paths, parse) in sources {
-            var days: [Date: TokenTally] = [:]
+            var days: [Date: TokenTally] = [:], minutes: [Date: TokenTally] = [:]
             for path in paths {
                 live.insert(path)
                 let state = update(path, cutoff: cutoff, parse: parse)
                 for (d, t) in state.days where d >= cutoff { days[d, default: TokenTally()] += t }
+                for (m, t) in state.minutes where m >= cutoff { minutes[m, default: TokenTally()] += t }
             }
             usage.days[agent] = days
+            usage.windows[agent] = TokenUsage.windows(minutes)
         }
         states = states.filter { live.contains($0.key) }
         return usage
@@ -156,6 +183,8 @@ final class TokenScanner {
                 s.lastRunningTotal = running
             }
             s.days[cal.startOfDay(for: call.at), default: TokenTally()] += call.tally
+            let minute = Date(timeIntervalSince1970: (call.at.timeIntervalSince1970 / 60).rounded(.down) * 60)
+            s.minutes[minute, default: TokenTally()] += call.tally
         }
         states[path] = s
         return s
