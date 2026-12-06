@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
 ### Changed
 - Stats → Tokens shows one thin bar per 5-hour window instead of one per day, drawn like the Quota use bars on the same axis. A window opens with the first call after the last one closed. Hover a bar to see when it started, its tokens and the share served from cache.
 - Both Stats hovers write the day as a short date (11/30) so the whole line fits.
@@ -206,7 +208,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.17.2...HEAD
+[Unreleased]: ../../compare/v0.18.0...HEAD
+[0.18.0]: ../../compare/v0.17.2...v0.18.0
 [0.17.2]: ../../compare/v0.17.1...v0.17.2
 [0.17.1]: ../../compare/v0.17.0...v0.17.1
 [0.17.0]: ../../compare/v0.16.0...v0.17.0
