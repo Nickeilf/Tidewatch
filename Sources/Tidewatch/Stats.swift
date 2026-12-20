@@ -109,7 +109,11 @@ struct WindowStatsView: View {
                 }
             }
 
-            FiveHourColumn(cycles: five.cycles, color: agent.color, caption: fiveHourCaption(five))
+            if agent.hasFiveHourWindow {
+                FiveHourColumn(cycles: five.cycles, color: agent.color, caption: fiveHourCaption(five))
+            } else {
+                Text(L.t("No 5-hour limit")).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 if let current = week.cycles.last(where: \.isCurrent) {
@@ -342,14 +346,30 @@ struct TokenStatsView: View {
             .foregroundStyle(Theme.textMuted)
             .padding(.horizontal, 12)
 
-            ForEach(AgentKind.allCases) { agent in
-                row(agent)
+            ForEach(store.agents) { agent in
+                Group { if agent.countsTokens { row(agent) } else { uncountedRow(agent) } }
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline))
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
+    }
+
+    /// As tall as the same agent's row in Quota use, which has no chart either.
+    private func uncountedRow(_ agent: AgentKind) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading) {
+            HStack(spacing: 8) {
+                Monogram(agent: agent)
+                Text(agent.name).font(.system(size: 12, weight: .bold))
+            }
+            Text(L.t("No token counts in its logs")).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("—").font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundStyle(Theme.textMuted)
+                Text(verbatim: " ").font(.system(size: 11))
+            }
+        }
+        .padding(12)
     }
 
     /// Same shape as the quota rows (28 pt bars plus a caption line), so switching views never resizes the popover.

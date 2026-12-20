@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Grok's weekly limit in the Quota tab, the Activity strip and Stats. Grok Build, Grok Bot and the `grok` command share it, and Tidewatch reads it with `grok usage --json`. The row only appears if `grok` or Grok Bot is installed. Grok's threads and tokens aren't read yet.
+
 ## [0.18.0] - 2026-12-06
 
 ### Changed

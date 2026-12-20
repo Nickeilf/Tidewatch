@@ -6,7 +6,7 @@
 
 ### 你的编程 Agent，一眼看全。
 
-**Claude Code · Codex · Antigravity**，一个菜单栏小工具全搞定。<br>
+**Claude Code · Codex · Antigravity · Grok**，一个菜单栏小工具全搞定。<br>
 看每个 Agent 正在做什么、哪个在等你，以及 5 小时和每周额度还剩多少。
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000?logo=apple&logoColor=white)
@@ -59,8 +59,9 @@ Tidewatch 在菜单栏里回答这些问题。它不用注册账号，没有服�
 | **Claude Code**（命令行和桌面版） | ✅ | ✅ | ✅ | ✅ |
 | **Codex**（命令行和桌面版） | ✅ | ✅ | ✅ | ✅ |
 | **Antigravity**（IDE 和 `agy`） | ✅ | ✅ 按模型组 | ✅ | ✅ |
+| **Grok**（Grok Build、Grok Bot 和 `grok`） | — | ✅ 只有每周 | — | — |
 
-不需要三家都装，没装的会自动跳过。
+不需要四家都装，没装的会自动跳过。
 
 ## 📦 安装
 
@@ -98,6 +99,7 @@ Tidewatch 不要 Key 也不要密码，也不读各家保存的登录凭证。�
 | Claude Code | `claude`，用 Claude 订阅账号登录 | `claude -p "/usage"` |
 | Codex | `codex`，然后 `codex login` 用 ChatGPT 登录 | `codex login status` |
 | Antigravity | `agy`（[安装](https://antigravity.google)） | `agy -p /usage` |
+| Grok | `grok`，然后 `grok login`，用你在 Grok Build 和 Grok Bot 里的同一个账号 | `grok usage` |
 
 然后看看 Tidewatch 实际读到了什么：
 
@@ -122,6 +124,7 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 | **Claude Code** | 状态来自 `~/.claude/sessions/<pid>.json`。活动取 `~/.claude/projects/` 里的对话记录：进行中的那一步，加上最新一次工具调用。**等你**：会话状态是 `waiting`，具体请求就是那个还没有结果的工具调用。 | `claude -p /usage`，本地运行，不消耗 token，不留会话记录。 |
 | **Codex** | `~/.codex/sessions/` 里的日志，从 `task_started` 到 `task_complete` 算运行中。活动取计划里的步骤，加上每次工具调用的标题。**等你**：有一个申请 `require_escalated` 权限、还没有输出的调用，且由你来审批。 | `codex app-server` → `account/rateLimits/read` |
 | **Antigravity** | `~/.gemini/antigravity*/` 里的 `conversation_summaries.db`。活动取 `brain/<id>/…/transcript.jsonl` 里的思考摘要。**等你**：`conversations/<id>.db` 里有一个步骤处于等待状态。 | `agy -p /usage`，本地运行，不消耗 token。 |
+| **Grok** | 暂不读取。 | `grok usage --json`。Grok Build、Grok Bot 和 `grok` 共用一份每周额度，所以这一个数就包括三者。 |
 
 **Token** 数也来自同样的日志：Claude Code 对话记录里的 `message.usage`（每条回复只算一次）、Codex 日志里的 `token_count` 事件，以及 Antigravity `transcript.jsonl` 里每一步的用量。
 
@@ -165,6 +168,7 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 
 **额度页**：每个窗口的剩余比例和重置时间。
 - Antigravity 的 Gemini 和 Claude、GPT 模型各有一组额度。平时只显示 Gemini 这一行，你用了另一组之后它才出现，这时每行旁边会有一个小标签（*Gemini*、*Claude · GPT*）。
+- Grok 只有每周额度，没有 5 小时窗口。装了 `grok` 或 Grok Bot 才会显示这一行。
 - 竖线表示匀速使用时此刻应该剩多少。
 - 进度条停在竖线左边，说明用得偏快，提示会变成琥珀色「偏快」或红色「会先用完」。
 
@@ -173,7 +177,7 @@ make dump      # 不开界面，直接打印读到的线程、额度和 token �
 *额度用量*：把最近 14 天用过的每个 5 小时窗口放在一条时间轴上，最右边是今天。统计页的两张图共用这条时间轴，淡色竖线标出每天零点，所以同一天在两张图里的位置相同。柱子放在窗口开始的位置，高度是这个窗口的最高用量。没用的时段是空白，柱子每天往左移一格。
 - 柱子下面：用过几个窗口、平均用了多少、有几个用满了。鼠标悬停在柱子上，这里会改为显示那个窗口的时间和最高用量。
 - 右边：本周到目前为止用了多少，以及上周一共用了多少。
-- Codex 的历史会从它自己的日志里重建，所以马上就有数据。Claude Code 和 Antigravity 从 Tidewatch 开始运行的那一刻起开始积累。
+- Codex 的历史会从它自己的日志里重建，所以马上就有数据。Claude Code、Antigravity 和 Grok 从 Tidewatch 开始运行的那一刻起开始积累。
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/zh/stats-light.png"><img src="docs/images/zh/stats.png" alt="统计页：每个 5 小时窗口一根柱子，以及每周用量" width="560"></picture></p>
 
@@ -239,7 +243,9 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 - [x] 点击线程直接打开那个对话（Claude 和 Codex App、终端标签页）
 - [ ] 直接打开 Antigravity 的对话
 - [ ] 经过公证的安装包和 Homebrew cask
-- [ ] 支持更多 Agent：Gemini CLI、Cursor、Aider……
+- [x] Grok 的每周额度
+- [ ] Grok Build 和 Grok Bot 的实时线程
+- [ ] 支持更多 Agent：Gemini CLI、Aider……
 
 ## 🤝 参与贡献
 

@@ -72,6 +72,10 @@
 /* Errors */
 "%@ command not found" = "没找到 %@ 命令";
 "%@ returned no usage" = "%@ 没有返回额度";
+"Run %@" = "请运行 %@";
+"Not a weekly plan" = "不是按周的套餐";
+"No 5-hour limit" = "没有 5 小时限制";
+"No token counts in its logs" = "日志里没有 token 数";
 "Could not start %@" = "无法启动 %@";
 "%@ did not respond" = "%@ 没有返回结果";
 

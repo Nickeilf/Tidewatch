@@ -430,6 +430,52 @@ final class TokenWindowTests: IsolatedTestCase {
     }
 }
 
+final class GrokQuotaTests: IsolatedTestCase {
+    private func json(used: String = "3.8139", period: String = "weekly", status: String = "ok", failure: String = "null") -> String {
+        """
+        {"status": "\(status)", "plan": "Premium", "period": "\(period)", "usedPercent": \(used),
+         "resetsAt": "2026-12-27T14:21:49Z", "payAsYouGo": {"mode": "unlimited", "usedCents": 0}, "partialFailure": \(failure)}
+        """
+    }
+
+    func testWeeklyUseAndReset() throws {
+        let q = GrokQuota.parse("warning: something on stderr\n" + json() + "\n")
+        XCTAssertNil(q.error)
+        let group = try XCTUnwrap(q.groups.first)
+        XCTAssertNil(group.fiveHour)
+        let weekly = try XCTUnwrap(group.weekly)
+        XCTAssertEqual(weekly.remaining, 0.961861, accuracy: 1e-6)
+        XCTAssertEqual(weekly.resetsAt, Fmt.parseISO("2026-12-27T14:21:49Z"))
+        XCTAssertNotNil(weekly.resetsAt)
+        XCTAssertEqual(weekly.windowSeconds, 7 * 86400)
+    }
+
+    func testIncompleteAnswersAreErrorsNotZero() {
+        for out in ["", "{}", json(used: "null"), json(used: "140"), json(status: "error"), json(failure: "\"timeout\""), json(period: "monthly")] {
+            let q = GrokQuota.parse(out)
+            XCTAssertTrue(q.groups.isEmpty, out)
+            XCTAssertNotNil(q.error, out)
+            XCTAssertFalse(q.signedOut, out)
+        }
+    }
+
+    func testSigningOutDropsTheOldNumbersButAFailureKeepsThem() {
+        let good = GrokQuota.parse(json())
+        let signedOut = GrokQuota.parse("Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n")
+        XCTAssertTrue(signedOut.signedOut)
+        XCTAssertTrue(signedOut.replacing(good).groups.isEmpty)
+        let kept = GrokQuota.parse("").replacing(good)
+        XCTAssertEqual(kept.groups, good.groups)
+        XCTAssertNotNil(kept.error)
+        XCTAssertNil(good.replacing(kept).error)
+    }
+
+    func testGrokOnlyShowsWhereItIsInstalled() {
+        XCTAssertEqual(AgentKind.shown(hasGrok: false), [.claude, .codex, .antigravity])
+        XCTAssertEqual(AgentKind.shown(hasGrok: true), AgentKind.allCases)
+    }
+}
+
 final class LocalizationTests: IsolatedTestCase {
     /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
     func testChineseTableKeepsPlaceholders() throws {

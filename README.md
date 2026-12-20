@@ -6,7 +6,7 @@
 
 ### Your coding agents, at a glance.
 
-**Claude Code · Codex · Antigravity** in one menu bar app.<br>
+**Claude Code · Codex · Antigravity · Grok** in one menu bar app.<br>
 See what each agent is working on, which one needs you, and how much 5-hour and weekly quota is left.
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000?logo=apple&logoColor=white)
@@ -59,8 +59,9 @@ Tidewatch answers all of that from the menu bar. It has no account, no server an
 | **Claude Code** (CLI and desktop) | ✅ | ✅ | ✅ | ✅ |
 | **Codex** (CLI and desktop) | ✅ | ✅ | ✅ | ✅ |
 | **Antigravity** (IDE and `agy`) | ✅ | ✅ per model group | ✅ | ✅ |
+| **Grok** (Grok Build, Grok Bot and `grok`) | — | ✅ weekly only | — | — |
 
-You don't need all three. Agents that aren't installed are simply skipped.
+You don't need all four. Agents that aren't installed are simply skipped.
 
 ## 📦 Install
 
@@ -98,6 +99,7 @@ Tidewatch doesn't ask for keys or passwords, and it never reads stored credentia
 | Claude Code | `claude` with a Claude subscription | `claude -p "/usage"` |
 | Codex | `codex`, then `codex login` with ChatGPT | `codex login status` |
 | Antigravity | `agy` ([install](https://antigravity.google)) | `agy -p /usage` |
+| Grok | `grok`, then `grok login` with the account you use in Grok Build and Grok Bot | `grok usage` |
 
 Then confirm what Tidewatch sees:
 
@@ -122,6 +124,7 @@ make dump      # prints detected threads, quotas and token totals, no UI
 | **Claude Code** | Status from `~/.claude/sessions/<pid>.json`. Activity comes from the session transcript in `~/.claude/projects/`: the step in progress plus the latest tool call. **Needs you:** the session status says `waiting`; the request is the tool call that has no result yet. | `claude -p /usage`. Local, uses no tokens, leaves no session behind. |
 | **Codex** | Rollout logs in `~/.codex/sessions/`, from `task_started` to `task_complete`. Activity comes from the plan step plus each tool call's title. **Needs you:** a call asking for `require_escalated` permissions that has no output yet, when you review approvals. | `codex app-server` → `account/rateLimits/read` |
 | **Antigravity** | `conversation_summaries.db` in `~/.gemini/antigravity*/`. Activity comes from the thinking summaries in `brain/<id>/…/transcript.jsonl`. **Needs you:** a step in `conversations/<id>.db` with the waiting status. | `agy -p /usage`. Local, uses no tokens. |
+| **Grok** | Not read yet. | `grok usage --json`. Grok Build, Grok Bot and `grok` share one weekly limit, so this covers all three. |
 
 **Tokens** come from the same logs: `message.usage` in Claude Code transcripts (each reply counted once), `token_count` events in Codex rollouts, and the per-step counts in Antigravity's `transcript.jsonl`.
 
@@ -165,6 +168,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 
 **Quota tab.** Remaining share and reset time for each window.
 - Antigravity has separate limits for Gemini and for Claude and GPT models. Only the Gemini row shows until you use the other group; then each row gets a small tag (*Gemini*, *Claude · GPT*).
+- Grok has one weekly limit and no 5-hour window. Its row only shows if `grok` or Grok Bot is installed.
 - The marker line shows where you'd be at an even pace.
 - A bar left of the marker means you're burning fast. The note then turns amber (*fast*) or red (*runs out* before the reset).
 
@@ -173,7 +177,7 @@ The script saves the limits to `~/.tidewatch/claude-usage.json`, which the app p
 *Quota use* puts each 5-hour window you used on a timeline of the last 14 days, today on the right. Both Stats charts share this axis, with faint lines at midnight, so a day sits in the same place in each. A bar sits where its window started, and its height is that window's peak use. Idle time shows as a gap, and bars move left a day at a time.
 - Below the bars: how many windows you used, their average use, and how many you maxed out. Hover a bar to see its time and peak use there instead.
 - On the right: this week's usage so far and last week's total.
-- Codex history is rebuilt from its own logs, so it fills in at once. Claude Code and Antigravity history builds up from the moment Tidewatch starts running.
+- Codex history is rebuilt from its own logs, so it fills in at once. Claude Code, Antigravity and Grok history builds up from the moment Tidewatch starts running.
 
 <p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/images/stats-light.png"><img src="docs/images/stats.png" alt="Stats tab: bars for each 5-hour window and weekly totals per agent" width="560"></picture></p>
 
@@ -239,7 +243,9 @@ That's Gatekeeper reacting to an unnotarized download. Run the `xattr` command f
 - [x] Click a thread to open that exact conversation (Claude and Codex apps, terminal tabs)
 - [ ] Open Antigravity conversations directly
 - [ ] Notarized build and Homebrew cask
-- [ ] More agents: Gemini CLI, Cursor, Aider…
+- [x] Grok's weekly limit
+- [ ] Live threads for Grok Build and Grok Bot
+- [ ] More agents: Gemini CLI, Aider…
 
 ## 🤝 Contributing
 

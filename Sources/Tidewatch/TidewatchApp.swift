@@ -66,7 +66,8 @@ enum Dump {
             async let c = ClaudeQuota.fetch()
             async let x = CodexQuota.fetch()
             async let a = AntigravityQuota.fetch()
-            for q in await [c, x, a] {
+            async let g = AgentKind.hasGrok ? GrokQuota.fetch() : nil
+            for q in await [c, x, a, g].compactMap({ $0 }) {
                 print("\n\(q.agent.name) quota\(q.error.map { "  error: " + $0 } ?? "")")
                 for g in q.groups {
                     func w(_ w: QuotaWindow?) -> String {
@@ -87,7 +88,7 @@ enum Dump {
             let start = Date()
             let tokens = TokenScanner.shared.scan()
             print("\nTokens (scanned in \(String(format: "%.1f", Date().timeIntervalSince(start)))s)")
-            for agent in AgentKind.allCases {
+            for agent in AgentKind.allCases where agent.countsTokens {
                 let days = tokens.series(agent, count: 14).map { Fmt.tokens($0.tally.total) }.joined(separator: " ")
                 print("  \(agent.name)  7 days \(Fmt.tokens(tokens.week(agent).total))  previous 7 \(Fmt.tokens(tokens.week(agent, weeksBack: 1).total))")
                 print("    \(days)")

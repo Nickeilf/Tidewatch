@@ -244,7 +244,7 @@ struct QuotaStrip: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            ForEach(AgentKind.allCases) { agent in
+            ForEach(store.agents) { agent in
                 cell(agent).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -264,7 +264,7 @@ struct QuotaStrip: View {
             .frame(height: 16)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let group {
-                    value("5h", group.fiveHour)
+                    if agent.hasFiveHourWindow { value("5h", group.fiveHour) }
                     value(L.t("wk"), group.weekly)
                 } else {
                     Text(store.quotas[agent]?.error ?? L.t("Loading…"))
@@ -272,7 +272,8 @@ struct QuotaStrip: View {
                 }
             }
             .frame(height: 16)
-            .padding(.leading, 24)
+            // Four agents leave too little room to line the numbers up with the name.
+            .padding(.leading, store.agents.count > 3 ? 0 : 24)
         }
     }
 
@@ -525,7 +526,7 @@ struct QuotaTable: View {
             .foregroundStyle(Theme.textMuted)
             .padding(.horizontal, 12)
 
-            ForEach(AgentKind.allCases) { agent in
+            ForEach(store.agents) { agent in
                 card(agent)
             }
         }
@@ -569,7 +570,11 @@ struct QuotaTable: View {
                 }
             }
             if let group {
-                WindowCell(window: group.fiveHour, color: agent.color)
+                if agent.hasFiveHourWindow {
+                    WindowCell(window: group.fiveHour, color: agent.color)
+                } else {
+                    Text(L.t("No 5-hour limit")).font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+                }
                 WindowCell(window: group.weekly, color: agent.color)
             }
         }

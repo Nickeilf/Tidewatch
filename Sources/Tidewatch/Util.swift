@@ -108,7 +108,8 @@ enum Shell {
 
     /// Runs a command and returns stdout. Writes `input` to stdin, then keeps reading
     /// until `until` matches the output so far (then stops the process), the process exits, or the timeout.
-    static func run(_ exe: String, _ args: [String], input: String? = nil,
+    /// `withErrors` adds stderr to the result, for commands that explain a failure there.
+    static func run(_ exe: String, _ args: [String], input: String? = nil, withErrors: Bool = false,
                     timeout: TimeInterval = 30, until: ((String) -> Bool)? = nil) async throws -> String {
         try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .utility).async {
@@ -119,7 +120,7 @@ enum Shell {
                 p.currentDirectoryURL = URL(fileURLWithPath: NSTemporaryDirectory())
                 let out = Pipe(), inp = Pipe()
                 p.standardOutput = out
-                p.standardError = FileHandle.nullDevice
+                if withErrors { p.standardError = out } else { p.standardError = FileHandle.nullDevice }
                 p.standardInput = inp
                 do { try p.run() } catch {
                     cont.resume(throwing: Failure(description: L.f("Could not start %@", URL(fileURLWithPath: exe).lastPathComponent)))

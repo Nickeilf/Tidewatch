@@ -7,6 +7,8 @@ let log = Logger(subsystem: "app.tidewatch.Tidewatch", category: "app")
 @MainActor
 final class Store: ObservableObject {
     @Published private(set) var threads: [AgentThread] = []
+    /// The agents with a row of their own on this Mac.
+    @Published private(set) var agents: [AgentKind] = AgentKind.shown(hasGrok: AgentKind.hasGrok)
     @Published private(set) var quotas: [AgentKind: AgentQuota] = [:]
     @Published private(set) var threadsUpdatedAt: Date?
     @Published private(set) var loadingQuotas = false
@@ -30,6 +32,7 @@ final class Store: ObservableObject {
 
     /// Fixed sample data and no refreshing, for README screenshots.
     init(sample: Void) {
+        agents = AgentKind.allCases
         threads = SampleData.threads()
         quotas = SampleData.quotas()
         threadsUpdatedAt = Date().addingTimeInterval(-3)
@@ -115,14 +118,11 @@ final class Store: ObservableObject {
         async let c = ClaudeQuota.fetch()
         async let x = CodexQuota.fetch()
         async let a = AntigravityQuota.fetch()
-        for q in await [c, x, a] {
-            // Keep the last good numbers when a refresh fails.
-            if q.groups.isEmpty, var old = quotas[q.agent], !old.groups.isEmpty {
-                old.error = q.error; quotas[q.agent] = old
-            } else {
-                quotas[q.agent] = q
-            }
-        }
+        let shown = AgentKind.shown(hasGrok: AgentKind.hasGrok)
+        if agents != shown { agents = shown }
+        async let g = shown.contains(.grok) ? GrokQuota.fetch() : nil
+        for q in await [c, x, a, g].compactMap({ $0 }) { quotas[q.agent] = q.replacing(quotas[q.agent]) }
+        if !shown.contains(.grok) { quotas[.grok] = nil }
         loadingQuotas = false
         notifyLow()
         let snapshot = quotas.values.filter { $0.error == nil }

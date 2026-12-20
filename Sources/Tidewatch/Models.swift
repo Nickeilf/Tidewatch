@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum AgentKind: String, CaseIterable, Identifiable {
-    case claude, codex, antigravity
+    case claude, codex, antigravity, grok
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: return "Claude Code"
         case .codex: return "Codex"
         case .antigravity: return "Antigravity"
+        case .grok: return "Grok"
         }
     }
 
@@ -19,6 +20,7 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: return "CC"
         case .codex: return "CX"
         case .antigravity: return "AG"
+        case .grok: return "GK"
         }
     }
 
@@ -28,6 +30,8 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: return Color(hex: 0xE8744A)
         case .codex: return Color.adaptive(light: 0x2B2B30, dark: 0xE6E6EA)
         case .antigravity: return Color(hex: 0x5B9DF5)
+        // Grok's own logo is black and white like Codex's, so it gets a colour of its own.
+        case .grok: return Color(hex: 0xA58BF0)
         }
     }
 
@@ -38,6 +42,7 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: return NSColor(srgbRed: 0xE8 / 255, green: 0x74 / 255, blue: 0x4A / 255, alpha: 1)
         case .codex: return .labelColor
         case .antigravity: return NSColor(srgbRed: 0x5B / 255, green: 0x9D / 255, blue: 0xF5 / 255, alpha: 1)
+        case .grok: return NSColor(srgbRed: 0xA5 / 255, green: 0x8B / 255, blue: 0xF0 / 255, alpha: 1)
         }
     }
 
@@ -48,7 +53,22 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: return ["com.anthropic.claudefordesktop"]
         case .codex: return ["com.openai.codex", "com.openai.chat"]
         case .antigravity: return ["com.google.antigravity"]
+        // Grok Bot, then Grok Build, which kept Cursor's identifier.
+        case .grok: return ["com.anysphere.sand", "com.todesktop.230313mzl4w4u92"]
         }
+    }
+
+    /// Grok has one weekly limit, shared by its apps and the `grok` command, and no 5-hour window.
+    var hasFiveHourWindow: Bool { self != .grok }
+    /// Agents whose tokens are counted from local logs. Grok Build and Grok Bot keep none there that we can read.
+    var countsTokens: Bool { self != .grok }
+
+    /// The agents to show. Grok only appears on Macs that have it: the `grok` command, or Grok Bot. Grok Build alone
+    /// doesn't count, because an old Cursor has the same identifier.
+    static func shown(hasGrok: Bool) -> [AgentKind] { allCases.filter { $0 != .grok || hasGrok } }
+    static var hasGrok: Bool {
+        Paths.executable("grok") != nil
+            || NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anysphere.sand") != nil
     }
 
     /// Where the agent's desktop app is installed, if it is.
@@ -241,6 +261,15 @@ struct AgentQuota: Equatable {
     var groups: [QuotaGroup]
     var error: String?
     var updatedAt: Date
+    /// The agent is signed out, so earlier numbers may belong to another account or period.
+    var signedOut = false
+
+    /// What to show after a refresh: a failed one keeps the last good numbers, unless the agent is signed out.
+    func replacing(_ old: AgentQuota?) -> AgentQuota {
+        guard groups.isEmpty, !signedOut, var old, !old.groups.isEmpty else { return self }
+        old.error = error
+        return old
+    }
 
     /// Groups worth a row: the ones used in this period. An unused group (Antigravity's Claude and GPT models
     /// when you only use Gemini) is hidden until it's used. If nothing is used yet, the first group stays.

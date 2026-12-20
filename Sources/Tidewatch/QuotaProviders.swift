@@ -96,3 +96,41 @@ enum AntigravityQuota {
     }
 }
 
+
+// MARK: - Grok: `grok usage --json`
+
+/// The weekly limit of the Grok plan. Grok Build, Grok Bot and the `grok` command share it, so the command's answer
+/// covers all three. Only the command talks to Grok; Tidewatch never reads its login.
+enum GrokQuota {
+    static func fetch() async -> AgentQuota {
+        guard let exe = Paths.executable("grok") else {
+            return AgentQuota(agent: .grok, groups: [], error: L.f("%@ command not found", "grok"), updatedAt: Date())
+        }
+        do {
+            return parse(try await Shell.run(exe, ["usage", "--json"], withErrors: true, timeout: 25))
+        } catch {
+            return AgentQuota(agent: .grok, groups: [], error: "\(error)", updatedAt: Date())
+        }
+    }
+
+    /// Reads `{"status":"ok","period":"weekly","usedPercent":3.8,"resetsAt":"…","partialFailure":null}`.
+    /// Anything incomplete is an error, never 0% used.
+    static func parse(_ out: String, now: Date = Date()) -> AgentQuota {
+        var q = AgentQuota(agent: .grok, groups: [], updatedAt: now)
+        guard let start = out.firstIndex(of: "{"), let end = out.lastIndex(of: "}"), start < end,
+              let o = FileTail.json(String(out[start...end])) else {
+            q.signedOut = out.localizedCaseInsensitiveContains("not signed in")
+            q.error = q.signedOut ? L.f("Run %@", "grok login") : L.f("%@ returned no usage", "grok")
+            return q
+        }
+        guard o["status"] as? String == "ok", o["partialFailure"] == nil || o["partialFailure"] is NSNull,
+              let used = (o["usedPercent"] as? NSNumber)?.doubleValue, (0...100).contains(used) else {
+            q.error = L.f("%@ returned no usage", "grok"); return q
+        }
+        // Older Cursor plans count by month, which would be wrong under "Weekly".
+        guard o["period"] as? String == "weekly" else { q.error = L.t("Not a weekly plan"); return q }
+        q.groups = [QuotaGroup(id: "grok", subtitle: "", weekly: QuotaWindow(
+            remaining: 1 - used / 100, resetsAt: Fmt.parseISO(o["resetsAt"] as? String), windowSeconds: 7 * 86400))]
+        return q
+    }
+}

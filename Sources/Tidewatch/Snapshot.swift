@@ -172,6 +172,7 @@ enum SampleData {
             (.claude, "claude", "", [0.42, 0.88, 1.0, 0.35, 0.71, 0.96, 0.55, 0.62, 0.81, 1.0, 0.47, 0.66, 0.92, 0.38, 0.62]),
             (.codex, "codex", "", [0.21, 0.35, 0.18, 0.64, 0.40, 0.29, 0.55, 0.33, 0.44]),
             (.antigravity, "gemini", L.t("Gemini models"), [0.55, 0.93, 0.71, 1.0, 0.64, 0.88]),
+            (.grok, "grok", "", []),
         ]
         for (agent, group, label, uses) in profiles {
             for (i, used) in uses.enumerated() {
@@ -179,7 +180,13 @@ enum SampleData {
                 out.append(WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "5h",
                                         resetsAt: reset, length: 5 * 3600, peakUsed: used, lastSeen: min(now, reset)))
             }
-            let weekly: [Double] = agent == .codex ? [0.52, 0.24] : (agent == .claude ? [0.97, 0.41] : [0.78, 0.40])
+            let weekly: [Double]
+            switch agent {
+            case .claude: weekly = [0.97, 0.41]
+            case .codex: weekly = [0.52, 0.24]
+            case .antigravity: weekly = [0.78, 0.40]
+            case .grok: weekly = [0.35, 0.23]
+            }
             for (i, used) in weekly.enumerated() {
                 let reset = now.addingTimeInterval(Double(i) * 7 * 86400 + 3 * 86400 - 7 * 86400)
                 out.append(WindowRecord(agent: agent.rawValue, group: group, groupLabel: label, window: "weekly",
@@ -239,6 +246,9 @@ enum SampleData {
                 QuotaGroup(id: "claude-gpt", subtitle: L.t("Claude and GPT models"),
                            fiveHour: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 5 * 3600, unused: true),
                            weekly: QuotaWindow(remaining: 1, resetsAt: nil, windowSeconds: 7 * 86400, unused: true), tag: "Claude · GPT"),
+            ], updatedAt: now),
+            .grok: AgentQuota(agent: .grok, groups: [
+                QuotaGroup(id: "grok", subtitle: "", weekly: w(0.77, resetIn: 120, window: 168)),
             ], updatedAt: now),
         ]
     }
