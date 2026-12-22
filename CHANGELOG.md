@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
 ### Added
 - Grok's weekly limit in the Quota tab, the Activity strip and Stats. Grok Build, Grok Bot and the `grok` command share it, and Tidewatch reads it with `grok usage --json`. The row only appears if `grok` or Grok Bot is installed. Grok's threads and tokens aren't read yet.
 
@@ -211,7 +213,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.18.0...HEAD
+[Unreleased]: ../../compare/v0.19.0...HEAD
+[0.19.0]: ../../compare/v0.18.0...v0.19.0
 [0.18.0]: ../../compare/v0.17.2...v0.18.0
 [0.17.2]: ../../compare/v0.17.1...v0.17.2
 [0.17.1]: ../../compare/v0.17.0...v0.17.1
