@@ -29,12 +29,25 @@ enum ClaudeQuota {
             }
             let group = parse(text)
             if group.fiveHour == nil && group.weekly == nil {
-                q.error = Fmt.oneLine(text, max: 40)
+                // Signed out, `/usage` still succeeds but prints only the session's cost, so ask separately.
+                let status = try? await Shell.run(exe, ["auth", "status"], timeout: 15)
+                q = noUsage(authStatus: status ?? "")
             } else {
                 q.groups = [group]
             }
         } catch {
             q.error = "\(error)"
+        }
+        return q
+    }
+
+    /// Why `/usage` had no limits in it. Only `loggedIn` is read from `claude auth status`.
+    static func noUsage(authStatus: String, now: Date = Date()) -> AgentQuota {
+        var q = AgentQuota(agent: .claude, groups: [], error: L.f("%@ returned no usage", "claude"), updatedAt: now)
+        if let start = authStatus.firstIndex(of: "{"), let end = authStatus.lastIndex(of: "}"), start < end,
+           FileTail.json(String(authStatus[start...end]))?["loggedIn"] as? Bool == false {
+            q.signedOut = true
+            q.error = L.f("Sign in: %@", "claude auth login")
         }
         return q
     }

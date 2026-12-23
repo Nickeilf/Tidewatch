@@ -215,7 +215,7 @@ defaults write app.tidewatch.Tidewatch AppleLanguages -array zh-Hans   # 或 en
 <details>
 <summary><b>Claude Code 额度是空的</b></summary>
 
-运行 `claude -p "/usage"`。如果提示登录，先运行一次 `claude` 并登录。API Key 账号没有 5 小时和每周额度。如果是输出格式变了，请[提一个 issue](../../issues/new?template=bug_report.yml)。
+如果提示登录已失效，运行 `claude auth login`。Claude 桌面版用的是另一套登录，所以它能用的时候，`claude` 命令也可能没登录。其他情况运行 `claude -p "/usage"` 看看返回了什么。API Key 账号没有 5 小时和每周额度。如果是输出格式变了，请[提一个 issue](../../issues/new?template=bug_report.yml)。
 </details>
 
 <details>

@@ -215,7 +215,7 @@ The CLI isn't in one of the folders Tidewatch searches. Symlink it into `~/.loca
 <details>
 <summary><b>Claude Code quota is empty</b></summary>
 
-Run `claude -p "/usage"`. If it asks you to sign in, run `claude` once. API-key accounts have no 5-hour or weekly limits. If the output format has changed, please [open an issue](../../issues/new?template=bug_report.yml).
+If it says you're signed out, run `claude auth login`. The Claude desktop app has its own login, so it can keep working while the `claude` command is signed out. Otherwise run `claude -p "/usage"` to see what it returns. API-key accounts have no 5-hour or weekly limits. If the output format has changed, please [open an issue](../../issues/new?template=bug_report.yml).
 </details>
 
 <details>

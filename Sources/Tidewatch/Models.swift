@@ -264,9 +264,16 @@ struct AgentQuota: Equatable {
     /// The agent is signed out, so earlier numbers may belong to another account or period.
     var signedOut = false
 
-    /// What to show after a refresh: a failed one keeps the last good numbers, unless the agent is signed out.
+    /// How long numbers may outlive a failing refresh (every 2 minutes) before the error shows instead.
+    static let keepOldFor: TimeInterval = 15 * 60
+
+    /// What to show after a refresh. A failed one keeps the last good numbers for a short while, but not once the
+    /// agent is signed out or a window has reset since: old numbers must never pass for current ones.
     func replacing(_ old: AgentQuota?) -> AgentQuota {
-        guard groups.isEmpty, !signedOut, var old, !old.groups.isEmpty else { return self }
+        guard groups.isEmpty, !signedOut, var old, !old.groups.isEmpty,
+              updatedAt.timeIntervalSince(old.updatedAt) < Self.keepOldFor,
+              !old.groups.flatMap({ [$0.fiveHour, $0.weekly] }).contains(where: { ($0?.resetsAt).map { $0 <= updatedAt } ?? false })
+        else { return self }
         old.error = error
         return old
     }

@@ -72,7 +72,8 @@
 /* Errors */
 "%@ command not found" = "没找到 %@ 命令";
 "%@ returned no usage" = "%@ 没有返回额度";
-"Run %@" = "请运行 %@";
+"Sign in: %@" = "请登录：%@";
+"Signed out" = "登录已失效";
 "Not a weekly plan" = "不是按周的套餐";
 "No 5-hour limit" = "没有 5 小时限制";
 "No token counts in its logs" = "日志里没有 token 数";

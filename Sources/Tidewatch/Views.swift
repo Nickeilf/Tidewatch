@@ -267,7 +267,9 @@ struct QuotaStrip: View {
                     if agent.hasFiveHourWindow { value("5h", group.fiveHour) }
                     value(L.t("wk"), group.weekly)
                 } else {
-                    Text(store.quotas[agent]?.error ?? L.t("Loading…"))
+                    // The Quota tab has room for the command to run; this cell doesn't.
+                    let q = store.quotas[agent]
+                    Text(q?.signedOut == true ? L.t("Signed out") : q?.error ?? L.t("Loading…"))
                         .font(.system(size: 11)).foregroundStyle(Theme.textMuted).lineLimit(1)
                 }
             }

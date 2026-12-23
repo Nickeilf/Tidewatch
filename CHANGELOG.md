@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Old quota numbers no longer stay up when an agent can't be read. If `claude` is signed out, Tidewatch says so and shows the command to run. After any other failure, the last numbers go after 15 minutes, or as soon as one of their windows resets.
+
 ## [0.19.0] - 2026-12-22
 
 ### Added

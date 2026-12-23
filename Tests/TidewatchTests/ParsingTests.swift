@@ -476,6 +476,47 @@ final class GrokQuotaTests: IsolatedTestCase {
     }
 }
 
+/// A failed refresh used to leave the last numbers up for days.
+final class StaleQuotaTests: IsolatedTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func good(resetsIn: TimeInterval) -> AgentQuota {
+        AgentQuota(agent: .claude, groups: [QuotaGroup(id: "claude", subtitle: "", fiveHour: QuotaWindow(
+            remaining: 0.98, resetsAt: now.addingTimeInterval(resetsIn), windowSeconds: 5 * 3600))], updatedAt: now)
+    }
+
+    private func failure(after: TimeInterval) -> AgentQuota {
+        ClaudeQuota.noUsage(authStatus: "", now: now.addingTimeInterval(after))
+    }
+
+    func testAnswerWithoutLimitsHasNoWindows() {
+        let g = ClaudeQuota.parse("Estimated cost:        $0.0000\nUsage:                 0 input, 0 output")
+        XCTAssertNil(g.fiveHour)
+        XCTAssertNil(g.weekly)
+    }
+
+    func testSignedOutClaudeDropsOldNumbersAtOnce() {
+        let out = ClaudeQuota.noUsage(authStatus: "{\"loggedIn\": false, \"authMethod\": \"none\"}", now: now)
+        XCTAssertTrue(out.signedOut)
+        XCTAssertTrue(out.replacing(good(resetsIn: 3600)).groups.isEmpty)
+        XCTAssertFalse(ClaudeQuota.noUsage(authStatus: "{\"loggedIn\": true}").signedOut)
+        XCTAssertFalse(ClaudeQuota.noUsage(authStatus: "").signedOut)
+    }
+
+    func testOldNumbersAreKeptOnlyBriefly() {
+        let old = good(resetsIn: 3600)
+        XCTAssertEqual(failure(after: 120).replacing(old).groups, old.groups)
+        XCTAssertTrue(failure(after: 16 * 60).replacing(old).groups.isEmpty)
+        // Failing again and again must not renew them.
+        let kept = failure(after: 10 * 60).replacing(old)
+        XCTAssertTrue(failure(after: 16 * 60).replacing(kept).groups.isEmpty)
+    }
+
+    func testNumbersFromBeforeAResetAreDropped() {
+        XCTAssertTrue(failure(after: 120).replacing(good(resetsIn: 60)).groups.isEmpty)
+    }
+}
+
 final class LocalizationTests: IsolatedTestCase {
     /// Every format key must keep the same placeholders in the Chinese table, or String(format:) misbehaves.
     func testChineseTableKeepsPlaceholders() throws {

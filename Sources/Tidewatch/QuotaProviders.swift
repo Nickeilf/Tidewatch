@@ -120,7 +120,7 @@ enum GrokQuota {
         guard let start = out.firstIndex(of: "{"), let end = out.lastIndex(of: "}"), start < end,
               let o = FileTail.json(String(out[start...end])) else {
             q.signedOut = out.localizedCaseInsensitiveContains("not signed in")
-            q.error = q.signedOut ? L.f("Run %@", "grok login") : L.f("%@ returned no usage", "grok")
+            q.error = q.signedOut ? L.f("Sign in: %@", "grok login") : L.f("%@ returned no usage", "grok")
             return q
         }
         guard o["status"] as? String == "ok", o["partialFailure"] == nil || o["partialFailure"] is NSNull,
