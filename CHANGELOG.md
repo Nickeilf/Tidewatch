@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-29
+
 ### Fixed
 - Claude Code's quota shows again with `claude` 2.1.358, which added the elapsed time to its usage lines. Extra parts in those lines are now skipped.
 - The Activity strip says "No data" when a quota can't be read, instead of a cut-off message. The Quota tab still gives the reason.
@@ -222,7 +224,8 @@ First release.
 - `--dump` to print what the app reads, and `--snapshot` to render the README images from sample data.
 - Optional Claude Code status line script that feeds rate limits to the app.
 
-[Unreleased]: ../../compare/v0.19.1...HEAD
+[Unreleased]: ../../compare/v0.19.2...HEAD
+[0.19.2]: ../../compare/v0.19.1...v0.19.2
 [0.19.1]: ../../compare/v0.19.0...v0.19.1
 [0.19.0]: ../../compare/v0.18.0...v0.19.0
 [0.18.0]: ../../compare/v0.17.2...v0.18.0
