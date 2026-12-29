@@ -460,11 +460,13 @@ final class GrokQuotaTests: IsolatedTestCase {
     }
 
     func testSigningOutDropsTheOldNumbersButAFailureKeepsThem() {
-        let good = GrokQuota.parse(json())
-        let signedOut = GrokQuota.parse("Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n")
+        // A fixed time before the reset in the sample, so the result doesn't depend on today's date.
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let good = GrokQuota.parse(json(), now: now)
+        let signedOut = GrokQuota.parse("Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n", now: now)
         XCTAssertTrue(signedOut.signedOut)
         XCTAssertTrue(signedOut.replacing(good).groups.isEmpty)
-        let kept = GrokQuota.parse("").replacing(good)
+        let kept = GrokQuota.parse("", now: now).replacing(good)
         XCTAssertEqual(kept.groups, good.groups)
         XCTAssertNotNil(kept.error)
         XCTAssertNil(good.replacing(kept).error)
@@ -487,6 +489,30 @@ final class StaleQuotaTests: IsolatedTestCase {
 
     private func failure(after: TimeInterval) -> AgentQuota {
         ClaudeQuota.noUsage(authStatus: "", now: now.addingTimeInterval(after))
+    }
+
+    /// claude 2.1.358 put the elapsed time between the share and the reset, which hid both limits.
+    func testExtraPartsInClaudeLinesAreSkipped() throws {
+        let g = ClaudeQuota.parse("""
+        You are currently using your subscription to power your Claude Code usage
+
+        Current session: 44% used · 3h 7m of 5h · resets Dec 29 at 7pm (Europe/London)
+        Current week (all models): 19% used · day 1 of 7 · resets Jan 4, 2027 at 8pm (Europe/London) · new part
+
+          92%  Start fresh when you switch tasks · run /clear
+        """)
+        let five = try XCTUnwrap(g.fiveHour), week = try XCTUnwrap(g.weekly)
+        XCTAssertEqual(five.remaining, 0.56, accuracy: 1e-9)
+        XCTAssertEqual(week.remaining, 0.81, accuracy: 1e-9)
+        XCTAssertEqual(week.resetsAt, Fmt.parseISO("2027-01-04T20:00:00Z"))
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/London"))
+        let c = cal.dateComponents([.month, .day, .hour, .minute], from: try XCTUnwrap(five.resetsAt))
+        XCTAssertEqual([c.month, c.day, c.hour, c.minute], [12, 29, 19, 0])
+        // No reset yet: the share still counts.
+        let bare = ClaudeQuota.parse("Current session: 2% used · 1m of 5h")
+        XCTAssertEqual(try XCTUnwrap(bare.fiveHour).remaining, 0.98, accuracy: 1e-9)
+        XCTAssertNil(bare.fiveHour?.resetsAt)
     }
 
     func testAnswerWithoutLimitsHasNoWindows() {

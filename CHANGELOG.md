@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Claude Code's quota shows again with `claude` 2.1.358, which added the elapsed time to its usage lines. Extra parts in those lines are now skipped.
+- The Activity strip says "No data" when a quota can't be read, instead of a cut-off message. The Quota tab still gives the reason.
+
 ## [0.19.1] - 2026-12-25
 
 ### Fixed

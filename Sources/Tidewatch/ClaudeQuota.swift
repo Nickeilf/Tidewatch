@@ -54,10 +54,11 @@ enum ClaudeQuota {
 
     /// Parses lines like
     ///   Current session: 19% used · resets Nov 28 at 4:10am (Europe/London)
-    ///   Current week (all models): 11% used · resets Nov 30 at 8pm (Europe/London)
+    ///   Current week (all models): 11% used · day 1 of 7 · resets Nov 30 at 8pm (Europe/London)
+    /// Only the share and the reset are read; whatever else stands between the dots is skipped, as it varies by version.
     static func parse(_ text: String) -> QuotaGroup {
         var group = QuotaGroup(id: "claude", subtitle: "")
-        let pattern = #"^Current (session|week)(?: \(([^)]*)\))?:\s*([\d.]+)% used(?:\s*·\s*resets (.+?)(?: \(([^)]+)\))?)?\s*$"#
+        let pattern = #"^Current (session|week)(?: \(([^)]*)\))?:\s*([\d.]+)% used\b(?:.*?·\s*resets (.+?)(?: \(([^)]+)\))?\s*(?:·|$))?"#
         guard let re = try? NSRegularExpression(pattern: pattern) else { return group }
         for line in text.split(whereSeparator: \.isNewline).map(String.init) {
             let ns = line as NSString
